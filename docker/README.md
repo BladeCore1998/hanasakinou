@@ -7,6 +7,17 @@
 | [docker-compose.common.yml](docker-compose.common.yml) | MySQL、Redis 和 RustFS | 创建 `hanasakinou-common`，默认内部地址为 `mysql:3306`、`redis:6379`、`rustfs:9000`（S3）、`rustfs:9001`（控制台） |
 | [docker-compose.yml](docker-compose.yml) | 一次性迁移任务、FastAPI 和 Next.js | API 和迁移任务接入公共网络，前端只接入应用网络 |
 
+## GitHub Actions 自动打包
+
+向 `main` 推送涉及 `front/`、`backend/` 或[打包工作流](../.github/workflows/docker-publish.yml)的改动，或推送 `v*` 标签时，GitHub Actions 会同时构建并推送两个镜像到 GHCR。
+
+- 前端为 `ghcr.io/bladecore1998/hanasakinou/front`
+- API 和迁移任务共用 `ghcr.io/bladecore1998/hanasakinou/backend`
+
+两个镜像共用东八区时间戳标签 `YYYYMMDDHHMMSS` 和 `sha-<7 位提交号>`。推送 `v1.2.3` 时还会生成 `v1.2.3` 和 `1.2.3`，不生成 `latest`。默认构建 `linux/amd64`，在 **Actions → Build and Publish Images → Run workflow** 中可选择同时构建 `linux/arm64`。
+
+工作流使用内置的 `GITHUB_TOKEN`。如需允许匿名拉取，首次发布后请分别将两个包的[可见性设为 Public](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)。现有 Compose 仍从本地源码构建。
+
 ## 首次启动
 
 没有 `docker/.env` 时，复制[配置样例](.env.example)为 `docker/.env`。已有文件时只补缺项，保留原有 SMTP 配置。分别为 `MYSQL_ROOT_PASSWORD`、`MYSQL_PASSWORD`、`RUSTFS_ACCESS_KEY` 和 `RUSTFS_SECRET_KEY` 设置独立的随机值。`REDIS_PASSWORD` 可选。不要提交该文件。使用旧数据卷前请先看[旧库切换](#旧库切换)。
