@@ -5,16 +5,16 @@
 | 文件 | 服务 | 网络 |
 | --- | --- | --- |
 | [docker-compose.common.yml](docker-compose.common.yml) | MySQL、Redis 和 RustFS | 创建 `hanasakinou-common`，默认内部地址为 `mysql:3306`、`redis:6379`、`rustfs:9000`（S3）、`rustfs:9001`（控制台） |
-| [docker-compose.yml](docker-compose.yml) | 一次性迁移任务、FastAPI 和 Next.js | API 和迁移任务接入公共网络，前端只接入应用网络 |
+| [docker-compose.yml](docker-compose.yml) | FastAPI 和 Next.js | API 接入应用网络和公共网络，前端只接入应用网络 |
 
 ## GitHub Actions 自动打包
 
 向 `main` 推送涉及 `front/`、`backend/` 或[打包工作流](../.github/workflows/docker-publish.yml)的改动，或推送 `v*` 标签时，GitHub Actions 会同时构建并推送两个镜像到 GHCR。
 
 - 前端为 `ghcr.io/bladecore1998/hanasakinou/front`
-- API 和迁移任务共用 `ghcr.io/bladecore1998/hanasakinou/backend`
+- 后端为 `ghcr.io/bladecore1998/hanasakinou/backend`
 
-前端、API 和迁移任务共用一个东八区时间戳版本号（`YYYYMMDDHHMMSS`）。在 [Actions](https://github.com/BladeCore1998/hanasakinou/actions/workflows/docker-publish.yml) 中确认前后端均发布成功后，将运行摘要中的版本配置复制到 `docker/.env` 第一行。例如
+前端和 API 共用一个东八区时间戳版本号（`YYYYMMDDHHMMSS`）。在 [Actions](https://github.com/BladeCore1998/hanasakinou/actions/workflows/docker-publish.yml) 中确认前后端均发布成功后，将运行摘要中的版本配置复制到 `docker/.env` 第一行。例如
 
 ```dotenv
 IMAGE_TAG=20261218031027
@@ -40,7 +40,8 @@ python deploy/smoke.py --attempts 30
 ```
 
 - 默认配置下，MySQL 在空卷中创建数据库 `hanasaki` 和业务用户 `hana`。Redis 启用 AOF 持久化。RustFS 通过[镜像内置初始化](https://github.com/rustfs/rustfs/blob/1.0.7/bootstrap/README.md)创建私有桶 `hanasaki`，再次启动会复用该桶并应用默认的公共访问限制。
-- `migrate` 执行 `alembic upgrade head`。若 MySQL 仍在启动，首次连接遇到临时网络错误会重试约 120 秒。迁移执行失败后直接退出，API 仅在任务成功退出后启动。`migrate` 显示 `Exited (0)` 属于正常情况。前端可以独立提供检修页。
+- 每次启动或重启 `api` 容器时，先执行 `alembic upgrade head`，成功后再启动 Uvicorn。首次连接 MySQL 遇到临时网络错误会重试约 120 秒。迁移失败时容器退出，Docker 会按 `unless-stopped` 策略重启。若持续失败，请停止 `api` 并检查迁移日志。前端可以独立提供检修页。
+- 当前编排按单个 API 实例设计。扩展到多副本前，应单独安排迁移，避免多个实例同时修改数据库结构。
 - 默认 `MAINTENANCE=true`，切换为 `false` 后重新执行应用启动命令即可开放前台。首次部署不导入示例数据。需要首位管理员时运行 `docker compose -f docker/docker-compose.yml exec api python -m app.cli create-user editor --admin`。
 
 ## 公共服务配置
@@ -97,6 +98,8 @@ Compose 不运行 Nginx。将[代理示例](../deploy/nginx.conf.example)合并�
 
 ## 更新与停止
 
+从独立 `migrate` 服务切换到新版编排时，确认旧迁移已结束，并用 `docker compose -f docker/docker-compose.yml ps -a` 核对应用项目中的容器。若只有旧迁移容器需要清理，首次更新在下面的 `up` 命令末尾加 `--remove-orphans`。该选项会移除同一项目中所有已从编排删除的服务容器。
+
 更新前备份数据库，记下当前版本号。仅更新应用时，修改 `docker/.env` 第一行的 `IMAGE_TAG`，在仓库根目录执行以下命令。公共服务版本保持不变。
 
 ```powershell
@@ -109,7 +112,7 @@ docker compose -f docker/docker-compose.yml up -d --pull always --wait
 
 ```powershell
 docker compose -f docker/docker-compose.common.yml logs --tail 100 mysql redis rustfs
-docker compose -f docker/docker-compose.yml logs --tail 100 migrate api front
+docker compose -f docker/docker-compose.yml logs --tail 100 api front
 ```
 
 只停止应用时执行第一条。全部停止时依次执行两条，保留数据卷。

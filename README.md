@@ -8,14 +8,14 @@
 
 按[容器运行说明](docker/README.md)在 `docker/.env` 中统一配置 MySQL、Redis 和 RustFS，参见[配置样例](docker/.env.example)。MySQL 数据库与 RustFS 私有桶默认都叫 `hanasaki`。已有旧库 `hana` 时，请先阅读[旧库切换说明](docker/README.md#旧库切换)。在仓库根目录依次启动公共服务和应用。
 
-在 `docker/.env` 第一行填写[构建记录](https://github.com/BladeCore1998/hanasakinou/actions/workflows/docker-publish.yml)中前后端均发布成功的版本，例如 `IMAGE_TAG=20261218031027`。前端、API 和迁移任务共用该版本。
+在 `docker/.env` 第一行填写[构建记录](https://github.com/BladeCore1998/hanasakinou/actions/workflows/docker-publish.yml)中前后端均发布成功的版本，例如 `IMAGE_TAG=20261218031027`。前端和 API 共用该版本。
 
 ```powershell
 docker compose -f docker/docker-compose.common.yml up -d --wait
 docker compose -f docker/docker-compose.yml up -d --pull always --wait
 ```
 
-应用启动时自动运行 Alembic，迁移成功后才启动 API。单独更新应用只需执行第二条命令。按[宿主机代理示例](deploy/nginx.conf.example)将 `/api/v1/` 转发至 `127.0.0.1:8000`，其余页面转发至 `127.0.0.1:3000`，通过服务器域名访问。
+每次启动 `api` 容器时都会先执行 Alembic 迁移，迁移成功后才启动 API。单独更新应用只需执行第二条命令。旧版部署首次切换时请[清理旧迁移容器](docker/README.md#更新与停止)。按[宿主机代理示例](deploy/nginx.conf.example)将 `/api/v1/` 转发至 `127.0.0.1:8000`，其余页面转发至 `127.0.0.1:3000`，通过服务器域名访问。
 
 公共服务启动时映射 MySQL、Redis、RustFS S3 接口和管理控制台端口。Redis 默认绑定所有 IPv4 网卡，留空密码也不会改变绑定地址。请在启动前检查[公共服务外部访问](docker/README.md#外部访问)设置。
 
@@ -72,8 +72,8 @@ uv run python -m app.cli create-user editor --admin
 | [front/app](front/app) | 用户页面与管理页面，管理表单按需加载 |
 | [front/services](front/services) | API 请求、响应校验、超时、读取重试和缓存 |
 | [backend/app](backend/app) | FastAPI 路由、账户、业务查询和 SQLAlchemy 模型 |
-| [backend/migrations](backend/migrations) | Alembic 迁移，容器部署时由 `migrate` 自动执行 |
-| [docker](docker/README.md) | 公共服务包含 MySQL、Redis 和 RustFS，应用包含前后端和迁移任务 |
+| [backend/migrations](backend/migrations) | Alembic 迁移，由 `api` 容器启动时自动执行 |
+| [docker](docker/README.md) | 公共服务包含 MySQL、Redis 和 RustFS，应用包含前端和 API |
 | [游戏接入约定](front/games/README.md) | 引擎隔离与[选型评估](docs/小游戏引擎评估.md) |
 
 本机预览和自动化测试需要 MySQL 8 的 `mysqld` 可执行文件。将其加入 PATH，或在 `backend/.env` 中把 `MYSQL_BIN` 设为 MySQL 8 的 bin 目录。预览使用 `backend/.local-preview/mysql/` 保存独立实例数据。测试使用临时目录和随机回环端口，每个测试有独立数据库，进程正常退出后清理。
