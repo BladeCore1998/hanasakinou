@@ -1,0 +1,3 @@
+{"name":"phaser","version":"4.3.0","exported":"Game","bytes":1581277,"gzip":428981}
+{"name":"pixi.js","version":"8.23.0","exported":"Application","bytes":544707,"gzip":157986}
+{"name":"excalibur","version":"1.0.1","exported":"Engine","bytes":581630,"gzip":150969}

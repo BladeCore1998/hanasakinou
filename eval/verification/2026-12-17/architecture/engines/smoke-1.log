@@ -1,0 +1,9 @@
+Chrome 159.0.8154.59
+{"name":"phaser","run":1,"elapsed":71,"active":1,"remaining":0,"errors":[]}
+{"name":"phaser","run":2,"elapsed":27,"active":1,"remaining":0,"errors":[]}
+{"name":"pixi.js","run":1,"elapsed":69,"active":1,"remaining":0,"errors":[]}
+{"name":"pixi.js","run":2,"elapsed":13,"active":1,"remaining":0,"errors":[]}
+excalibur page.evaluate: SyntaxError: Failed to execute 'open' on 'XMLHttpRequest': Invalid URL
+    at Object.arrayBufferSupport (<anonymous>:1042:6488)
+    at nl._loadBrowserFeatures (<anonymous>:1045:150)
+    []

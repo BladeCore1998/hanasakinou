@@ -1,0 +1,32 @@
+[WebServer] (node:48464) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] $ next start "--hostname" "127.0.0.1" "--port" "3000"
+[WebServer] (node:43944) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 18 tests using 1 worker
+
+(node:40336) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  1 tests\account.spec.ts:3:1 › 管理员发布、前台读取、账号收藏和退出 (4.9s)
+  ok  2 tests\physics.spec.ts:8:1 › 三次同位投放产生两次连锁，警戒线只统计落稳的挂饰 (14ms)
+  ok  3 tests\physics.spec.ts:21:1 › 九阶相遇清场，堆叠越线自动结束 (12ms)
+  ok  4 tests\physics.spec.ts:37:1 › 首次投放开始计时，摇铃只生效一次，冷却期不记录投放 (8ms)
+  ok  5 tests\physics.spec.ts:53:1 › 长局相同操作可逐帧重放，九阶时间锁定后继续得分 (125ms)
+  ok  6 tests\site.spec.ts:7:3 › 首页布局 1440 (1.5s)
+  ok  7 tests\site.spec.ts:7:3 › 首页布局 390 (966ms)
+  ok  8 tests\site.spec.ts:7:3 › 首页布局 768 (1.2s)
+  ok  9 tests\site.spec.ts:27:1 › 按歌曲搜索、收藏、刷新后取消收藏 (1.2s)
+  ok 10 tests\site.spec.ts:46:1 › 用户页面与管理入口可访问 (1.0s)
+  ok 11 tests\site.spec.ts:56:1 › 内容接口失败时保留站点，恢复后可手动重试 (939ms)
+  ok 12 tests\status.spec.ts:5:3 › 检修插画与 404 导航 1440 (3.3s)
+  ok 13 tests\status.spec.ts:5:3 › 检修插画与 404 导航 390 (2.3s)
+(node:48672) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 14 tests\encore.spec.ts:14:1 › 练习支持拖动、触屏、遮罩暂停、图鉴、摇铃与重新开局 (6.5s)
+  ok 15 tests\encore.spec.ts:52:1 › 登录投放，网络失败重试，双榜切换且游客可查榜 (6.3s)
+  ok 16 tests\encore.spec.ts:98:1 › 切换账号后重进练习，不能继承上一账号的图鉴和记录 (1.7s)
+  ok 17 tests\encore.spec.ts:115:1 › 手机小屏和桌面无水平溢出，棋盘和按钮同屏 (3.3s)
+  ok 18 tests\member.spec.ts:22:1 › 邮箱注册、开局合成、暂停、改密、重新登录 (7.1s)
+
+  18 passed (1.0m)

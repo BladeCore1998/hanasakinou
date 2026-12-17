@@ -1,0 +1,3 @@
+F:\projects\hanasakinou\hanasakinou-py\.venv\Lib\site-packages\fastapi\openapi\utils.py:303: UserWarning: Duplicate Operation ID favorite_api_v1_favorites__song_id__delete for function favorite at F:\projects\hanasakinou\hanasakinou-py\app\api\v1\__init__.py
+  warnings.warn(message, stacklevel=1)
+['health_api_v1_health_get', 'ready_api_v1_ready_get', 'list_content_api_v1_catalog_get', 'me_api_v1_me_get', 'login_api_v1_login_post', 'logout_api_v1_logout_post', 'favorite_api_v1_favorites__song_id__delete', 'favorite_api_v1_favorites__song_id__delete', 'add_song_api_v1_admin_songs_post', 'add_stream_api_v1_admin_schedule_post']

@@ -1,0 +1,78 @@
+name: hanasakinou-app
+
+x-python: &python
+  build:
+    context: ../backend
+    additional_contexts:
+      encore: ../front/games/encore
+  environment: &database
+    TZ: ${TZ:-Asia/Shanghai}
+    MYSQL_HOST: ${MYSQL_HOST:-mysql}
+    MYSQL_PORT: "${MYSQL_PORT:-3306}"
+    MYSQL_DATABASE: ${MYSQL_DATABASE:-hanasaki}
+    MYSQL_USER: ${MYSQL_USER:-hana}
+    MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD}
+    MYSQL_CHARSET: ${MYSQL_CHARSET:-utf8mb4}
+
+services:
+  migrate:
+    <<: *python
+    command: ["alembic", "upgrade", "head"]
+    networks: [common]
+    restart: "no"
+
+  api:
+    <<: *python
+    networks: [default, common]
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      <<: *database
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: "${REDIS_PORT:-6379}"
+      REDIS_DB: "${REDIS_DB:-0}"
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+      RUSTFS_ENDPOINT: ${RUSTFS_ENDPOINT:-http://rustfs:${RUSTFS_PORT:-9000}}
+      RUSTFS_REGION: ${RUSTFS_REGION:-us-east-1}
+      RUSTFS_BUCKET: ${RUSTFS_BUCKET:-hanasaki}
+      RUSTFS_ACCESS_KEY: ${RUSTFS_APP_ACCESS_KEY:-}
+      RUSTFS_SECRET_KEY: ${RUSTFS_APP_SECRET_KEY:-}
+      DOCS: ${DOCS:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_SECURITY: ${SMTP_SECURITY:-ssl}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      SECURE_COOKIE: ${SECURE_COOKIE:-false}
+    restart: unless-stopped
+    stop_grace_period: 25s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  front:
+    build: ../front
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      MAINTENANCE: ${MAINTENANCE:-true}
+    restart: unless-stopped
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+networks:
+  common:
+    external: true
+    name: hanasakinou-common

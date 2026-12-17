@@ -1,0 +1,125 @@
+UP035 [*] Import from `collections.abc` instead: `Sequence`
+  --> migrations\versions\0001_initial.py:9:1
+   |
+ 7 | """
+ 8 |
+ 9 | from typing import Sequence, Union
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+10 |
+11 | import sqlalchemy as sa
+   |
+help: Import from `collections.abc`
+   |
+8  |
+   - from typing import Sequence, Union
+9  + from typing import Union
+10 + from collections.abc import Sequence
+11 |
+   |
+
+UP007 [*] Use `X | Y` for type annotations
+  --> migrations\versions\0001_initial.py:16:16
+   |
+14 | # revision identifiers, used by Alembic.
+15 | revision: str = "0001"
+16 | down_revision: Union[str, Sequence[str], None] = None
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+17 | branch_labels: Union[str, Sequence[str], None] = None
+18 | depends_on: Union[str, Sequence[str], None] = None
+   |
+help: Convert to `X | Y`
+   |
+15 | revision: str = "0001"
+   - down_revision: Union[str, Sequence[str], None] = None
+16 + down_revision: str | Sequence[str] | None = None
+17 | branch_labels: Union[str, Sequence[str], None] = None
+   |
+
+UP007 [*] Use `X | Y` for type annotations
+  --> migrations\versions\0001_initial.py:17:16
+   |
+15 | revision: str = "0001"
+16 | down_revision: Union[str, Sequence[str], None] = None
+17 | branch_labels: Union[str, Sequence[str], None] = None
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+18 | depends_on: Union[str, Sequence[str], None] = None
+   |
+help: Convert to `X | Y`
+   |
+16 | down_revision: Union[str, Sequence[str], None] = None
+   - branch_labels: Union[str, Sequence[str], None] = None
+17 + branch_labels: str | Sequence[str] | None = None
+18 | depends_on: Union[str, Sequence[str], None] = None
+   |
+
+UP007 [*] Use `X | Y` for type annotations
+  --> migrations\versions\0001_initial.py:18:13
+   |
+16 | down_revision: Union[str, Sequence[str], None] = None
+17 | branch_labels: Union[str, Sequence[str], None] = None
+18 | depends_on: Union[str, Sequence[str], None] = None
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: Convert to `X | Y`
+   |
+17 | branch_labels: Union[str, Sequence[str], None] = None
+   - depends_on: Union[str, Sequence[str], None] = None
+18 + depends_on: str | Sequence[str] | None = None
+19 |
+   |
+
+C408 Unnecessary `dict()` call (rewrite as a literal)
+  --> tests\test_api.py:21:8
+   |
+19 | API = "/api/v1"
+20 | HEADERS = {"X-Hana-Client": "web"}
+21 | SONG = dict(id="new-song", title="冬日", artist="花咲浓", language="中文", cover=2)
+   |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: Rewrite as a literal
+   |
+20 | HEADERS = {"X-Hana-Client": "web"}
+   - SONG = dict(id="new-song", title="冬日", artist="花咲浓", language="中文", cover=2)
+21 + SONG = {"id": "new-song", "title": "冬日", "artist": "花咲浓", "language": "中文", "cover": 2}
+22 |
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+C408 Unnecessary `dict()` call (rewrite as a literal)
+  --> tests\test_api.py:51:49
+   |
+49 |     with Session(client.app.state.engine) as db:
+50 |         create_account(db, creds, admin)
+51 |     response = client.post(API + "/login", json=dict(username=name, password=password))
+   |                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+52 |     assert response.status_code == 200
+53 |     assert "httponly" in response.headers["set-cookie"].lower()
+   |
+help: Rewrite as a literal
+   |
+50 |         create_account(db, creds, admin)
+   -     response = client.post(API + "/login", json=dict(username=name, password=password))
+51 +     response = client.post(API + "/login", json={"username": name, "password": password})
+52 |     assert response.status_code == 200
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+C408 Unnecessary `dict()` call (rewrite as a literal)
+   --> tests\test_api.py:146:13
+    |
+144 |         (
+145 |             "/admin/schedule",
+146 |             dict(date="2026-12-25", time="19:30", title="冬夜", type="歌回"),
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+147 |         ),
+148 |     ]:
+    |
+help: Rewrite as a literal
+    |
+145 |             "/admin/schedule",
+    -             dict(date="2026-12-25", time="19:30", title="冬夜", type="歌回"),
+146 +             {"date": "2026-12-25", "time": "19:30", "title": "冬夜", "type": "歌回"},
+147 |         ),
+    |
+note: This is an unsafe fix and may change runtime behavior
+
+Found 7 errors.
+[*] 4 fixable with `--fix` (3 unsafe fixes available with `--fix --unsafe-fixes`).

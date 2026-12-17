@@ -1,0 +1,9 @@
+$ pnpm lint && pnpm typecheck
+$ eslint .
+
+F:\projects\hanasakinou\hanasakinou-front\eslint.config.mjs
+  4:1  warning  Assign array to a variable before exporting as module default  import/no-anonymous-default-export
+
+✖ 1 problem (0 errors, 1 warning)
+
+$ tsc --noEmit

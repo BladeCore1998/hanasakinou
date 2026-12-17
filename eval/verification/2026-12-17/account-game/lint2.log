@@ -1,0 +1,96 @@
+F811 Redefinition of unused `client` from line 12
+  --> tests\test_email.py:32:11
+   |
+32 | def issue(client, inbox, purpose="register"):
+   |           ^^^^^^ `client` redefined here
+33 |     request = {"email": EMAIL.upper(), "purpose": purpose}
+34 |     response = client.post(SEND, json=request)
+   |
+  ::: tests\test_email.py:12:42
+   |
+10 | from app.models import EmailCode, Login
+11 | from app.services import mail
+12 | from tests.test_api import API, HEADERS, client, database  # noqa: F401
+   |                                          ------ previous definition of `client` here
+13 |
+14 | EMAIL = "guest@example.com"
+   |
+help: Remove definition: `client`
+
+F811 Redefinition of unused `client` from line 12
+  --> tests\test_email.py:44:36
+   |
+44 | def test_register_login_reset_game(client, inbox):
+   |                                    ^^^^^^ `client` redefined here
+45 |     assert client.post(GAME).status_code == 401
+46 |     account = issue(client, inbox)
+   |
+  ::: tests\test_email.py:12:42
+   |
+10 | from app.models import EmailCode, Login
+11 | from app.services import mail
+12 | from tests.test_api import API, HEADERS, client, database  # noqa: F401
+   |                                          ------ previous definition of `client` here
+13 |
+14 | EMAIL = "guest@example.com"
+   |
+help: Remove definition: `client`
+
+F811 Redefinition of unused `client` from line 12
+  --> tests\test_email.py:70:36
+   |
+70 | def test_lockout_expiry_and_resend(client, inbox):
+   |                                    ^^^^^^ `client` redefined here
+71 |     valid = issue(client, inbox)
+72 |     with Session(client.app.state.engine) as db:
+   |
+  ::: tests\test_email.py:12:42
+   |
+10 | from app.models import EmailCode, Login
+11 | from app.services import mail
+12 | from tests.test_api import API, HEADERS, client, database  # noqa: F401
+   |                                          ------ previous definition of `client` here
+13 |
+14 | EMAIL = "guest@example.com"
+   |
+help: Remove definition: `client`
+
+F811 Redefinition of unused `client` from line 12
+  --> tests\test_email.py:88:48
+   |
+88 | def test_invalid_address_and_disabled_delivery(client):
+   |                                                ^^^^^^ `client` redefined here
+89 |     assert (
+90 |         client.post(SEND, json={"email": "bad", "purpose": "register"}).status_code
+   |
+  ::: tests\test_email.py:12:42
+   |
+10 | from app.models import EmailCode, Login
+11 | from app.services import mail
+12 | from tests.test_api import API, HEADERS, client, database  # noqa: F401
+   |                                          ------ previous definition of `client` here
+13 |
+14 | EMAIL = "guest@example.com"
+   |
+help: Remove definition: `client`
+
+F811 Redefinition of unused `client` from line 12
+   --> tests\test_email.py:104:39
+    |
+104 | def test_single_use_under_concurrency(client, inbox):
+    |                                       ^^^^^^ `client` redefined here
+105 |     data = issue(client, inbox)
+106 |     with ThreadPoolExecutor(max_workers=2) as pool:
+    |
+   ::: tests\test_email.py:12:42
+    |
+ 10 | from app.models import EmailCode, Login
+ 11 | from app.services import mail
+ 12 | from tests.test_api import API, HEADERS, client, database  # noqa: F401
+    |                                          ------ previous definition of `client` here
+ 13 |
+ 14 | EMAIL = "guest@example.com"
+    |
+help: Remove definition: `client`
+
+Found 5 errors.

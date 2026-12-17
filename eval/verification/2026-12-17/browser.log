@@ -1,0 +1,12 @@
+
+Running 5 tests using 1 worker
+
+(node:43664) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\site.spec.ts:5:3 › 首页布局 1440 (3.4s)
+  ok 2 tests\site.spec.ts:5:3 › 首页布局 390 (742ms)
+  ok 3 tests\site.spec.ts:5:3 › 首页布局 768 (771ms)
+  ok 4 tests\site.spec.ts:16:1 › 按歌曲搜索、收藏、刷新后取消收藏 (921ms)
+  ok 5 tests\site.spec.ts:35:1 › 用户页面与管理入口可访问 (754ms)
+
+  5 passed (9.6s)

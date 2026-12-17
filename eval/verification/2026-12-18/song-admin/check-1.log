@@ -1,0 +1,21 @@
+$ pnpm lint && pnpm typecheck
+$ eslint .
+
+F:\projects\hanasakinou\hanasakinou-front\components\songs.tsx
+  55:29  error  Error: Cannot call impure function during render
+
+`Math.random` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component happens to re-render. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#components-and-hooks-must-be-idempotent).
+
+F:\projects\hanasakinou\hanasakinou-front\components\songs.tsx:55:29
+  53 |     const pool = filtered.length > 1 ? filtered.filter(song => song.id !== pick) : filtered;
+  54 |     if (!pool.length) return;
+> 55 |     setPick(pool[Math.floor(Math.random() * pool.length)].id);
+     |                             ^^^^^^^^^^^^^ Cannot call impure function
+  56 |     setCopyStatus("");
+  57 |   }
+  58 |  react-hooks/purity
+
+✖ 1 problem (1 error, 0 warnings)
+
+[ELIFECYCLE] Command failed with exit code 1.
+[ELIFECYCLE] Command failed with exit code 1.

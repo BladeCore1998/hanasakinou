@@ -1,0 +1,15 @@
+Docker Compose version v2.40.3
+Common services: mysql, redis, rustfs
+App services: api, front, gateway, migrate
+Shared network: hanasakinou-common
+MySQL database: hanasaki
+RustFS buckets: ["hanasaki"]
+Migration: alembic upgrade head
+API dependency on migrate: service_completed_successfully
+mysql:8.4.13
+redis:7.4.12-alpine
+rustfs/rustfs:1.0.5
+hanasakinou-app-front
+nginx:1.28.3-alpine
+hanasakinou-app-migrate
+hanasakinou-app-api

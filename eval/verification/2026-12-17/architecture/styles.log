@@ -1,0 +1,20 @@
+✓ Lockfile passes supply-chain policies (verified 1s ago)
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Progress: resolved 16, reused 12, downloaded 0, added 0
+Progress: resolved 118, reused 67, downloaded 0, added 0
+Progress: resolved 132, reused 106, downloaded 0, added 0
+Progress: resolved 235, reused 183, downloaded 0, added 0
+Progress: resolved 326, reused 236, downloaded 0, added 0
+Progress: resolved 378, reused 325, downloaded 0, added 0
+[WARN] 1 deprecated subdependencies found: glob@10.5.0
+Progress: resolved 516, reused 464, downloaded 0, added 0
+Packages: +26 -16
+++++++++++++++++++++++++++----------------
+Progress: resolved 516, reused 464, downloaded 0, added 12
+Progress: resolved 516, reused 464, downloaded 0, added 26, done
+
+devDependencies:
++ @tailwindcss/postcss 4.3.3 (4.3.5 is available)
++ tailwindcss 4.3.3 (4.3.5 is available)
+
+Done in 10.9s using pnpm v11.12.0

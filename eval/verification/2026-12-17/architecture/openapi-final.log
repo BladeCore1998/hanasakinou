@@ -1,0 +1,1 @@
+['health_api_v1_health_get', 'ready_api_v1_ready_get', 'list_content_api_v1_catalog_get', 'me_api_v1_me_get', 'login_api_v1_login_post', 'logout_api_v1_logout_post', 'favorite_api_v1_favorites__song_id__delete', 'favorite_api_v1_favorites__song_id__put', 'add_song_api_v1_admin_songs_post', 'add_stream_api_v1_admin_schedule_post']

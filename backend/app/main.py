@@ -1,0 +1,81 @@
+import logging
+import uuid
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+
+from app.api.v1 import router
+from app.config import Settings
+from app.db import build_engine
+
+logger = logging.getLogger("uvicorn.error")
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        app.state.engine = build_engine(settings)
+        try:
+            yield
+        finally:
+            app.state.engine.dispose()
+
+    app = FastAPI(
+        title="花咲浓Official API",
+        version="0.2.0",
+        lifespan=lifespan,
+        openapi_url="/openapi.json" if settings.docs else None,
+    )
+    app.state.settings = settings
+
+    @app.middleware("http")
+    async def handle_request(request: Request, call_next):
+        request.state.request_id = uuid.uuid4().hex
+        if request.method not in {"GET", "HEAD", "OPTIONS"} and (
+            request.headers.get("x-hana-client") != "web"
+            or request.headers.get("sec-fetch-site") == "cross-site"
+        ):
+            response = JSONResponse({"detail": "请求来源无效"}, status_code=403)
+        else:
+            response = await call_next(request)
+        response.headers["X-Request-ID"] = request.state.request_id
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_input(request: Request, exc: RequestValidationError):
+        # 禁止把登录密码等原始输入回显到错误响应中。
+        return JSONResponse({"detail": "请检查输入格式和长度"}, status_code=422)
+
+    @app.exception_handler(IntegrityError)
+    async def conflict(request: Request, exc: IntegrityError):
+        detail = (
+            "歌曲编号已存在"
+            if request.url.path == "/api/v1/admin/songs"
+            else "数据已更新，请刷新重试"
+        )
+        return JSONResponse({"detail": detail}, status_code=409)
+
+    @app.exception_handler(SQLAlchemyError)
+    async def unavailable(request: Request, exc: SQLAlchemyError):
+        logger.error(
+            "database_error request_id=%s type=%s",
+            request.state.request_id,
+            type(exc).__name__,
+        )
+        return JSONResponse(
+            {"detail": "数据服务暂不可用"},
+            status_code=503,
+            headers={"Retry-After": "3"},
+        )
+
+    app.include_router(router)
+    return app
+
+
+app = create_app()

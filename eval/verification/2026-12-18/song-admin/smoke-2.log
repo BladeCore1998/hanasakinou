@@ -1,0 +1,4 @@
+/ 200
+/api/v1/health 200
+/api/v1/ready 200
+/api/v1/catalog 200

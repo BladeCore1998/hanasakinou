@@ -1,0 +1,2 @@
+compose-spec schema passed docker/compose.yaml ['mysql', 'migrate', 'api', 'front', 'gateway', 'redis']
+compose-spec schema passed docker/storage.yaml ['rustfs']

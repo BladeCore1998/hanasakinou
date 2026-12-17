@@ -1,0 +1,34 @@
+[WebServer] (node:46464) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] $ next start "--hostname" "127.0.0.1" "--port" "13001"
+[WebServer] (node:44364) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 20 tests using 1 worker
+
+(node:49064) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  1 tests\account.spec.ts:3:1 › 管理员发布、前台读取、账号收藏和退出 (3.6s)
+  ok  2 tests\physics.spec.ts:8:1 › 三次同位投放产生两次连锁，警戒线只统计落稳的挂饰 (12ms)
+  ok  3 tests\physics.spec.ts:21:1 › 九阶相遇清场，堆叠越线自动结束 (14ms)
+  ok  4 tests\physics.spec.ts:37:1 › 首次投放开始计时，摇铃只生效一次，冷却期不记录投放 (8ms)
+  ok  5 tests\physics.spec.ts:53:1 › 长局相同操作可逐帧重放，九阶时间锁定后继续得分 (111ms)
+  ok  6 tests\site.spec.ts:7:3 › 首页布局 1440 (1.3s)
+  ok  7 tests\site.spec.ts:7:3 › 首页布局 390 (1.1s)
+  ok  8 tests\site.spec.ts:7:3 › 首页布局 768 (1.1s)
+  ok  9 tests\site.spec.ts:29:1 › 按歌曲搜索、收藏、刷新后取消收藏 (1.1s)
+  ok 10 tests\site.spec.ts:48:1 › 用户页面与管理入口可访问 (898ms)
+  ok 11 tests\site.spec.ts:58:1 › 内容接口失败时保留站点，恢复后可手动重试 (1.0s)
+  ok 12 tests\status.spec.ts:5:3 › 检修插画与 404 导航 1440 (3.1s)
+  ok 13 tests\status.spec.ts:5:3 › 检修插画与 404 导航 390 (2.1s)
+(node:48696) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 14 tests\encore.spec.ts:14:1 › 练习支持拖动、触屏、遮罩暂停、图鉴、摇铃与重新开局 (8.8s)
+  ok 15 tests\encore.spec.ts:52:1 › 登录投放，网络失败重试，双榜切换且游客可查榜 (9.5s)
+  ok 16 tests\encore.spec.ts:98:1 › 切换账号后重进练习，不能继承上一账号的图鉴和记录 (3.9s)
+  ok 17 tests\encore.spec.ts:115:1 › 手机小屏和桌面无水平溢出，棋盘和按钮同屏 (5.8s)
+  ok 18 tests\member.spec.ts:22:1 › 邮箱注册、开局合成、暂停、改密、重新登录 (13.9s)
+  ok 19 tests\music.spec.ts:5:1 › 分页、随机点歌、收藏、搜索及点歌复制 (2.6s)
+  ok 20 tests\music.spec.ts:41:1 › 管理员查询、选用和移除外部封面，修改与删除歌曲，查看角色 (5.1s)
+
+  20 passed (1.4m)

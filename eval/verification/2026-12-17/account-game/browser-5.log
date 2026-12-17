@@ -1,0 +1,14 @@
+[WebServer] Using CPython 3.11.4 interpreter at: F:\anaconda\python.exe
+[WebServer] Creating virtual environment at: .venv
+[WebServer] warning:[WebServer]  Failed to hardlink files; falling back to full copy. This may lead to degraded performance.
+[WebServer]          If the cache and target directories are on different filesystems, hardlinking may not be supported.
+[WebServer]          If this is intentional, set `export UV_LINK_MODE=copy` or use `--link-mode=copy` to suppress this warning.
+[WebServer] Installed 42 packages in 4.07s
+
+Running 1 test using 1 worker
+
+(node:41336) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\local-member.preview.ts:22:1 › 邮箱注册、开局合成、暂停、改密、重新登录 (12.9s)
+
+  1 passed (40.2s)

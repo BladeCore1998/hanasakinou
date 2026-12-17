@@ -1,0 +1,41 @@
+I001 [*] Import block is un-sorted or un-formatted
+  --> migrations\versions\0001_initial.py:9:1
+   |
+ 7 |   """
+ 8 |
+ 9 | / from typing import Union
+10 | | from collections.abc import Sequence
+11 | |
+12 | | import sqlalchemy as sa
+13 | | from alembic import op
+   | |______________________^
+14 |
+15 |   # revision identifiers, used by Alembic.
+   |
+help: Organize imports
+   |
+8  |
+9  + from collections.abc import Sequence
+10 | from typing import Union
+   - from collections.abc import Sequence
+11 |
+   |
+
+F401 [*] `typing.Union` imported but unused
+  --> migrations\versions\0001_initial.py:9:20
+   |
+ 7 | """
+ 8 |
+ 9 | from typing import Union
+   |                    ^^^^^
+10 | from collections.abc import Sequence
+   |
+help: Remove unused import: `typing.Union`
+  |
+8 |
+  - from typing import Union
+9 | from collections.abc import Sequence
+  |
+
+Found 2 errors.
+[*] 2 fixable with `--fix`.

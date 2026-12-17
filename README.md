@@ -1,2 +1,92 @@
-# hanasakinou
-花咲浓——虚拟主播专属网站
+# 花咲浓Official · Hanasaki Nou
+
+花咲浓Official 的虚拟主播网站。Next.js 负责官网和管理页面，FastAPI 负责歌单、身份验证、发布和账号收藏。两端独立构建，浏览器统一访问同源的 `/api/v1`。本地由 Next.js 转发，部署时由服务器已有的 Nginx 分流。
+
+[项目美术参考](art/README.md) 收录了[花咲浓的低跟花扣鞋版设定图](art/hanasaki-nou/花咲浓-角色设定图-低跟花扣鞋版.png)和[观众小花浓的签名版设定图](art/hanasaki-nou/xiaohuanong/小花浓-直播间观众设定图.png)。
+
+## Docker 部署
+
+按[容器运行说明](docker/README.md)在 `docker/.env` 中统一配置 MySQL、Redis 和 RustFS，参见[配置样例](docker/.env.example)。MySQL 数据库与 RustFS 私有桶默认都叫 `hanasaki`。已有旧库 `hana` 时，请先阅读[旧库切换说明](docker/README.md#旧库切换)。在仓库根目录依次启动公共服务和应用。
+
+```powershell
+docker compose -f docker/docker-compose.common.yml up -d --wait
+docker compose -f docker/docker-compose.yml up -d --build --wait
+```
+
+应用启动时自动运行 Alembic，迁移成功后才启动 API。单独更新应用只需执行第二条命令。按[宿主机代理示例](deploy/nginx.conf.example)将 `/api/v1/` 转发至 `127.0.0.1:8000`，其余页面转发至 `127.0.0.1:3000`，通过服务器域名访问。
+
+公共服务启动时映射 MySQL、Redis、RustFS S3 接口和管理控制台端口。Redis 默认绑定所有 IPv4 网卡，留空密码也不会改变绑定地址。请在启动前检查[公共服务外部访问](docker/README.md#外部访问)设置。
+
+## 本地运行
+
+使用 MySQL 8、Node.js 24、pnpm 11、Python 3.11 至 3.13 和 uv。先在 MySQL 8 上创建 `hanasaki` 数据库并授权业务用户，按[后端配置样例](backend/.env.example)填写 `backend/.env` 中的 `MYSQL_*` 连接参数。以下命令在两个终端分别从仓库根目录执行。
+
+**终端一，启动 API**
+
+```powershell
+cd backend
+uv sync --frozen
+uv run alembic upgrade head
+uv run python -m app.cli seed-demo
+uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+API 和 Alembic 只使用 MySQL 8，缺少 `MYSQL_PASSWORD` 时会报错。示例导入可选，只在歌单为空时写入，正式库跳过此步。[存活检查](http://127.0.0.1:8000/api/v1/health) 不访问数据库，[就绪检查](http://127.0.0.1:8000/api/v1/ready) 检查迁移版本和业务表。开发环境可访问 [OpenAPI 文档](http://127.0.0.1:8000/docs)。
+
+**终端二，启动网站**
+
+```powershell
+cd front
+pnpm install --frozen-lockfile
+pnpm dev --hostname 127.0.0.1
+```
+
+打开 [首页](http://127.0.0.1:3000)。页面包括[哔哩哔哩直播间入口](https://live.bilibili.com/21345204)、歌单、我的收藏、[关于我](http://127.0.0.1:3000/about)、[小游戏](http://127.0.0.1:3000/games)、[登录与注册](http://127.0.0.1:3000/account)和[管理后台](http://127.0.0.1:3000/admin)。访客收藏仍保留在当前站点的浏览器存储中，登录后使用账号收藏，两者互不覆盖。请使用同一主机名和端口访问。
+
+### 检修页和 404
+
+`pnpm dev` 默认展示正常网站。`pnpm build` 后运行 `pnpm start` 或使用 Docker 部署时，前台默认展示检修插画，保留直播间入口。管理页和 API 照常使用。两种模式都能直接预览 [检修页](http://127.0.0.1:3000/maintenance)，[不存在的地址](http://127.0.0.1:3000/404) 返回 HTTP 404 和独立插画。
+
+网站完工后，在前端启动环境或 `front/.env.local` 中设置 `MAINTENANCE=false`，重启前端即可开放。设为 `true` 可强制开启检修。Docker 部署在 `docker/.env` 中设置，从 `docker` 目录执行 `docker compose up -d front`。新增前台路由时同步更新 [检修路径列表](front/proxy.ts)。
+
+### 账号与内容
+
+访客可在 `/account` 用邮箱验证码注册，忘记密码时通过邮箱验证重设。《花咲浓的圣诞返场》支持免登录试玩，只有登录后开启的挑战局计入排行榜。本地试玩可以在 `backend` 执行 `uv run --frozen python -m dev.preview` 替代上面的 API 启动命令。预览使用独立数据库，验证码写入 `.local-preview/latest.txt`。真实投递需要[配置 SMTP](docs/邮箱注册与找回密码.md)。
+
+直接运行后端时，在 `backend` 下执行 `uv run --frozen alembic upgrade head` 并按需创建首位管理员，密码通过终端交互输入。普通账号省略 `--admin`。正式环境没有固定的管理员密码。
+
+```powershell
+uv run python -m app.cli create-user editor --admin
+```
+
+管理员从「我的账号」进入 `/admin`，可新增、编辑、删除歌曲、获取封面及管理用户角色。普通用户可以浏览、随机点歌、收藏和试玩游戏。歌单和收藏按每页 8 首展示，随机点歌覆盖当前筛选结果。详见[歌单与管理后台](docs/歌单与管理后台.md)。登录会话默认有效期为 7 天。页面中只要存在示例数据，相应栏目就会标记「示例」。
+
+[品牌文案和直播间地址](front/lib/content.ts) 随前端构建。[紫藤花网站素材](art/hanasaki-nou/wisteria/README.md) 包含首页横幅、头像、四格歌单封面和透明花枝。正式内容请在无演示数据的库中发布。
+
+## 工程与验证
+
+| 路径 | 职责 |
+| --- | --- |
+| [front/app](front/app) | 用户页面与管理页面，管理表单按需加载 |
+| [front/services](front/services) | API 请求、响应校验、超时、读取重试和缓存 |
+| [backend/app](backend/app) | FastAPI 路由、账户、业务查询和 SQLAlchemy 模型 |
+| [backend/migrations](backend/migrations) | Alembic 迁移，容器部署时由 `migrate` 自动执行 |
+| [docker](docker/README.md) | 公共服务包含 MySQL、Redis 和 RustFS，应用包含前后端和迁移任务 |
+| [游戏接入约定](front/games/README.md) | 引擎隔离与[选型评估](docs/小游戏引擎评估.md) |
+
+本机预览和自动化测试需要 MySQL 8 的 `mysqld` 可执行文件。将其加入 PATH，或在 `backend/.env` 中把 `MYSQL_BIN` 设为 MySQL 8 的 bin 目录。预览使用 `backend/.local-preview/mysql/` 保存独立实例数据。测试使用临时目录和随机回环端口，每个测试有独立数据库，进程正常退出后清理。
+
+后端在 `backend` 内运行 `uv run --frozen python -m pytest -q`。迁移完成后可用 `uv run alembic check` 对照模型。
+
+前端在 `front` 内执行以下命令。浏览器测试会启动临时 MySQL 8 实例、API 及生产预览，默认使用 3000、8000 端口。已有本机预览时，在构建和测试前设置 `$env:E2E = "1"`，改用独立的 `.next-e2e` 构建和 13001、18001 端口。已安装 Chrome 时可用 `$env:BROWSER_CHANNEL = "chrome"` 替代安装 Chromium。
+
+```powershell
+pnpm check
+pnpm build
+pnpm exec playwright install chromium
+pnpm exec playwright test --workers=1
+```
+
+对运行中的本地网站，可在仓库根目录使用 `python deploy/smoke.py http://127.0.0.1:3000` 只读检查页面与 API。
+
+[查看改动记录](docs/改动记录/README.md)

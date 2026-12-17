@@ -1,0 +1,103 @@
+# 保留原项目名，继续使用已有的命名卷。
+name: hanasakinou
+
+services:
+  mysql:
+    image: mysql:8.4.13
+    restart: unless-stopped
+    ports:
+      - "${MYSQL_BIND_IP:-127.0.0.1}:${MYSQL_HOST_PORT:-3306}:${MYSQL_PORT:-3306}"
+    command:
+      - --port=${MYSQL_PORT:-3306}
+      - --character-set-server=${MYSQL_CHARSET:-utf8mb4}
+      - --log-timestamps=SYSTEM
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-hanasaki}
+      MYSQL_USER: ${MYSQL_USER:-hana}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -P "${MYSQL_PORT:-3306}" -u"$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1"']
+      interval: 5s
+      timeout: 4s
+      retries: 20
+      start_period: 20s
+
+  redis:
+    image: redis:7.4.12-alpine
+    restart: unless-stopped
+    ports:
+      - "${REDIS_BIND_IP:-0.0.0.0}:${REDIS_HOST_PORT:-6379}:${REDIS_PORT:-6379}"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      REDISCLI_AUTH: "${REDIS_PASSWORD:-}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
+    command:
+      - sh
+      - -ec
+      - |
+        set -- redis-server --port "$$REDIS_PORT" --appendonly yes
+        if [ -n "$$REDISCLI_AUTH" ]; then
+          set -- "$$@" --requirepass "$$REDISCLI_AUTH"
+        fi
+        exec docker-entrypoint.sh "$$@"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - |
+          if [ -z "$$REDISCLI_AUTH" ]; then unset REDISCLI_AUTH; fi
+          redis-cli -p "$$REDIS_PORT" -n "${REDIS_DB:-0}" ping | grep -qx PONG
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    restart: unless-stopped
+    ports:
+      - "${RUSTFS_BIND_IP:-127.0.0.1}:${RUSTFS_HOST_PORT:-9000}:${RUSTFS_PORT:-9000}"
+      - "${RUSTFS_CONSOLE_BIND_IP:-127.0.0.1}:${RUSTFS_CONSOLE_HOST_PORT:-9001}:${RUSTFS_CONSOLE_PORT:-9001}"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?set RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?set RUSTFS_SECRET_KEY}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_REGION: ${RUSTFS_REGION:-us-east-1}
+      RUSTFS_ADDRESS: "0.0.0.0:${RUSTFS_PORT:-9000}"
+      RUSTFS_CONSOLE_ENABLE: "${RUSTFS_CONSOLE_ENABLE:-true}"
+      RUSTFS_CONSOLE_ADDRESS: "0.0.0.0:${RUSTFS_CONSOLE_PORT:-9001}"
+      RUSTFS_BOOTSTRAP_ENDPOINT: http://127.0.0.1:${RUSTFS_PORT:-9000}
+    configs:
+      - source: rustfs-buckets
+        target: /etc/rustfs/bootstrap/buckets.json
+    volumes:
+      - rustfs-data:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl -fsS "http://127.0.0.1:${RUSTFS_PORT:-9000}/health/ready" &&
+          { [ "$$RUSTFS_CONSOLE_ENABLE" != "true" ] ||
+          curl -fsS "http://127.0.0.1:${RUSTFS_CONSOLE_PORT:-9001}/rustfs/console/health"; }
+      interval: 5s
+      timeout: 4s
+      retries: 20
+      start_period: 20s
+
+configs:
+  rustfs-buckets:
+    content: '["${RUSTFS_BUCKET:-hanasaki}"]'
+
+networks:
+  default:
+    name: hanasakinou-common
+
+volumes:
+  mysql-data:
+  redis-data:
+  rustfs-data:

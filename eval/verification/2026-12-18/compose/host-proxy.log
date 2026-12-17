@@ -1,0 +1,6 @@
+api 127.0.0.1:8000 -> 8000
+front 127.0.0.1:3000 -> 3000
+Migration dependency OK
+hanasakinou-app-migrate
+hanasakinou-app-api
+hanasakinou-app-front

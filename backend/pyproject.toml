@@ -1,0 +1,25 @@
+[project]
+name = "hanasakinou-py"
+version = "0.1.0"
+description = "花咲浓Official网站中间件服务"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "alembic==1.20.1",
+    "email-validator==2.4.0",
+    "fastapi==0.142.2",
+    "httpx==0.28.1",
+    "pwdlib[argon2]==0.4.2",
+    "pydantic-settings==2.16.4",
+    "pymysql[rsa]==1.2.4",
+    "sqlalchemy==2.0.59",
+    "uvicorn==0.38.0",
+]
+
+[dependency-groups]
+dev = [
+    "aiosmtpd==1.4.6",
+    "pytest==9.2.0",
+]
+
+[tool.uv]
+package = false

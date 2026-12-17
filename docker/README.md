@@ -1,0 +1,103 @@
+# 容器运行说明
+
+在仓库根目录使用 Docker Compose v2.40.3 或兼容版本。两份文件分别启动，先启动公共服务。前端和 API 只绑定宿主机回环地址，由服务器已有的 Nginx 统一对外提供访问。
+
+| 文件 | 服务 | 网络 |
+| --- | --- | --- |
+| [docker-compose.common.yml](docker-compose.common.yml) | MySQL、Redis 和 RustFS | 创建 `hanasakinou-common`，默认内部地址为 `mysql:3306`、`redis:6379`、`rustfs:9000`（S3）、`rustfs:9001`（控制台） |
+| [docker-compose.yml](docker-compose.yml) | 一次性迁移任务、FastAPI 和 Next.js | API 和迁移任务接入公共网络，前端只接入应用网络 |
+
+## 首次启动
+
+没有 `docker/.env` 时，复制[配置样例](.env.example)为 `docker/.env`。已有文件时只补缺项，保留原有 SMTP 配置。分别为 `MYSQL_ROOT_PASSWORD`、`MYSQL_PASSWORD`、`RUSTFS_ACCESS_KEY` 和 `RUSTFS_SECRET_KEY` 设置独立的随机值。`REDIS_PASSWORD` 可选。不要提交该文件。使用旧数据卷前请先看[旧库切换](#旧库切换)。
+
+**启动前检查[外部访问](#外部访问)设置。** 如只需从服务器本机访问，请将相应的 `*_BIND_IP` 设为 `127.0.0.1`。
+
+```powershell
+docker compose -f docker/docker-compose.common.yml config --quiet
+docker compose -f docker/docker-compose.yml config --quiet
+docker compose -f docker/docker-compose.common.yml up -d --wait
+docker compose -f docker/docker-compose.yml up -d --build --wait
+docker compose -f docker/docker-compose.yml ps -a
+python deploy/smoke.py --attempts 30
+```
+
+- 默认配置下，MySQL 在空卷中创建数据库 `hanasaki` 和业务用户 `hana`。Redis 启用 AOF 持久化。RustFS 通过[镜像内置初始化](https://github.com/rustfs/rustfs/blob/1.0.7/bootstrap/README.md)创建私有桶 `hanasaki`，再次启动会复用该桶并应用默认的公共访问限制。
+- `migrate` 执行 `alembic upgrade head`。若 MySQL 仍在启动，首次连接遇到临时网络错误会重试约 120 秒。迁移执行失败后直接退出，API 仅在任务成功退出后启动。`migrate` 显示 `Exited (0)` 属于正常情况。前端可以独立提供检修页。
+- 默认 `MAINTENANCE=true`，切换为 `false` 后重新执行应用启动命令即可开放前台。首次部署不导入示例数据。需要首位管理员时运行 `docker compose -f docker/docker-compose.yml exec api python -m app.cli create-user editor --admin`。
+
+## 公共服务配置
+
+两个 Compose 项目共用 `docker/.env`。容器内部端口调整后，服务监听、健康检查和应用连接会同步更新。修改内部端口后按首次启动顺序重新执行两条 `up` 命令。
+
+所有容器默认使用北京时间（`TZ=Asia/Shanghai`，UTC+8）。MySQL 的默认会话时区和日志时间跟随容器系统时区。修改 `TZ` 后重新执行两组 `up` 命令使配置生效。
+
+| 服务 | 配置说明 |
+| --- | --- |
+| MySQL | API 和 Alembic 共用 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_DATABASE`、`MYSQL_USER`、`MYSQL_PASSWORD` 和 `MYSQL_CHARSET`。排序规则使用该字符集的默认值。只有 MySQL 容器接收 root 密码。 |
+| Redis | 使用默认用户和 `REDIS_HOST`、`REDIS_PORT` 连接。`REDIS_DB` 可选 0 至 15。`REDIS_PASSWORD` 留空或省略时关闭认证，设置后 Redis 和健康检查使用同一密码。 |
+| RustFS | `RUSTFS_ENDPOINT` 留空时 API 使用容器内 S3 地址，也可填写完整的 HTTP 或 HTTPS 地址。`RUSTFS_REGION` 和 `RUSTFS_BUCKET` 设置区域和桶名。`RUSTFS_CONSOLE_ENABLE=true` 默认启用管理控制台。 |
+
+在服务器本机打开 [RustFS 管理控制台](http://127.0.0.1:9001)，选择 [Key Login](https://docs.rustfs.com/en/administration/console)，使用 `docker/.env` 的 `RUSTFS_ACCESS_KEY` 作为管理员账号、`RUSTFS_SECRET_KEY` 作为密码。新部署需自行设置这两个值。API 使用独立的 `RUSTFS_APP_ACCESS_KEY` 和 `RUSTFS_APP_SECRET_KEY`，目前可留空。
+
+Compose 按项目名 `hanasakinou` 管理三个命名卷，沿用原有卷名。更换桶名会初始化新桶，已有对象需单独迁移。
+
+直接运行后端时按 [backend/.env.example](../backend/.env.example) 配置 `backend/.env`，使用从本机可达的 MySQL 8。API 和 Alembic 共用 `MYSQL_*` 连接参数，`MYSQL_PASSWORD` 必填。
+
+## 外部访问
+
+`docker-compose.common.yml` 直接读取 `docker/.env` 中的绑定地址和宿主机端口。应用容器仍通过内部网络连接，无需改动 `MYSQL_HOST`、`REDIS_HOST` 和 `RUSTFS_ENDPOINT`。
+
+| 服务 | 宿主机绑定地址 | 宿主机端口 | 容器端口 |
+| --- | --- | --- | --- |
+| MySQL | `MYSQL_BIND_IP=0.0.0.0` | `MYSQL_HOST_PORT=3306` | `MYSQL_PORT` |
+| Redis | `REDIS_BIND_IP=0.0.0.0` | `REDIS_HOST_PORT=6379` | `REDIS_PORT` |
+| RustFS S3 | `RUSTFS_BIND_IP=0.0.0.0` | `RUSTFS_HOST_PORT=9000` | `RUSTFS_PORT` |
+| RustFS 管理控制台 | `RUSTFS_CONSOLE_BIND_IP=0.0.0.0` | `RUSTFS_CONSOLE_HOST_PORT=9001` | `RUSTFS_CONSOLE_PORT` |
+
+上表为 `.env.example` 的默认值。启用前请在安全组中限制客户端来源，管理控制台只允许受信任的管理地址。远程登录请使用 HTTPS 或 SSH 隧道，避免通过公网明文传输管理员密钥。
+
+`REDIS_BIND_IP` 和 `REDIS_PASSWORD` 独立生效。即使密码为空，Redis 也默认绑定所有 IPv4 网卡。免密时请将访问限制在[受信任的网络](https://redis.io/docs/latest/operate/oss_and_stack/management/security/)内，避免公网直连。更改密码后重新执行两组启动命令。
+
+例如将 `RUSTFS_HOST_PORT` 和 `RUSTFS_CONSOLE_HOST_PORT` 分别改为 `19000` 和 `19001` 后，执行 `docker compose -f docker/docker-compose.common.yml up -d --wait rustfs`。容器内仍使用 9000 和 9001，后端的 S3 地址无需修改。
+
+仅供本机或 SSH 隧道使用时，将相应的 `*_BIND_IP` 设为 `127.0.0.1`。仅供内网访问时可指定宿主机的内网 IP。配置访问限制时参阅 [Docker 端口发布说明](https://docs.docker.com/engine/network/port-publishing/)和 [Docker 防火墙说明](https://docs.docker.com/engine/network/packet-filtering-firewalls/)。
+
+```powershell
+docker compose -f docker/docker-compose.common.yml up -d --wait
+docker compose -f docker/docker-compose.common.yml ps
+```
+
+只调整某个服务的宿主机映射时，可在第一条命令末尾加服务名，例如 `mysql`。受影响的容器会重建，连接会短暂中断，命名卷保留。
+
+## 服务器反向代理
+
+Compose 不运行 Nginx。将[代理示例](../deploy/nginx.conf.example)合并到服务器已有的站点配置中，沿用实际域名和证书。两条 `limit_req_zone` 放在 `http` 中，代理规则放在对应的 `server` 中。`/api/v1/` 原样转发到 `127.0.0.1:8000`，其余请求转发到 `127.0.0.1:3000`。
+
+使用 `sudo nginx -t` 检查配置，通过后执行 `sudo systemctl reload nginx`。上面的冒烟检查会分别访问两个回环端口。代理配置完成后，再用实际域名执行 `python deploy/smoke.py https://example.com` 验证同源访问。
+
+如果曾部署含 `gateway` 的应用项目，请在切换后确认并移除遗留的网关容器。常规应用更新无需重载服务器 Nginx。
+
+## 更新与停止
+
+更新前备份数据库，保留上一版镜像。仅更新应用时，重复执行应用的 `up -d --build --wait` 命令。API 构建通过 `encore` 上下文读取前端游戏规则和重放程序，请一起构建前后端。部署到公网前在入口配置 HTTPS，并将 `SECURE_COOKIE` 设为 `true`。若接入上游代理，按实际受信任代理配置来源 IP。
+
+故障时分组查看日志。修复后重新执行对应的启动命令。
+
+```powershell
+docker compose -f docker/docker-compose.common.yml logs --tail 100 mysql redis rustfs
+docker compose -f docker/docker-compose.yml logs --tail 100 migrate api front
+```
+
+只停止应用时执行第一条。全部停止时依次执行两条，保留数据卷。
+
+```powershell
+docker compose -f docker/docker-compose.yml down
+docker compose -f docker/docker-compose.common.yml down
+```
+
+## 旧库切换
+
+公共服务沿用旧 Compose 项目名 `hanasakinou` 和原有卷名。切换前先备份并用旧配置停止旧容器，保留数据卷和原凭据。已初始化的 MySQL 卷不会根据 `MYSQL_DATABASE` 自动改名、迁移数据或重设密码。
+
+若原库为 `hana`，先单独启动 MySQL，使用管理员账号创建 `hanasaki` 并授权给已有的 `hana` 用户。将旧库备份恢复到新库，保留 `alembic_version`，核对表和数据后再按首次启动顺序启动两组服务。Alembic 只升级目标库的表结构。回滚时使用匹配版本的备份，避免直接降级删除业务表。

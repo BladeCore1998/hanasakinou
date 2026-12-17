@@ -1,0 +1,19 @@
+[WebServer] (node:36352) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] $ next start "--hostname" "127.0.0.1"
+[WebServer] (node:27664) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 7 tests using 1 worker
+
+(node:43372) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 1 tests\account.spec.ts:3:1 › 管理员发布、前台读取、账号收藏和退出 (3.8s)
+  ok 2 tests\site.spec.ts:7:3 › 首页布局 1440 (1.3s)
+  ok 3 tests\site.spec.ts:7:3 › 首页布局 390 (875ms)
+  ok 4 tests\site.spec.ts:7:3 › 首页布局 768 (1.2s)
+  ok 5 tests\site.spec.ts:27:1 › 按歌曲搜索、收藏、刷新后取消收藏 (1.3s)
+  ok 6 tests\site.spec.ts:46:1 › 用户页面与管理入口可访问 (1.0s)
+  ok 7 tests\site.spec.ts:56:1 › 内容接口失败时保留站点，恢复后可手动重试 (887ms)
+
+  7 passed (23.0s)

@@ -1,0 +1,20 @@
+[WebServer] Traceback (most recent call last):
+[WebServer]   File "<frozen runpy>", line 198, in _run_module_as_main
+[WebServer]   File "<frozen runpy>", line 88, in _run_code
+[WebServer]   File "F:\projects\hanasakinou\hanasakinou-py\tests\e2e.py", line 43, in <module>
+[WebServer]     main()
+[WebServer]   File "F:\projects\hanasakinou\hanasakinou-py\tests\e2e.py", line 32, in main
+[WebServer]     mailbox.start()
+[WebServer]   File "F:\projects\hanasakinou\hanasakinou-py\.venv\Lib\site-packages\aiosmtpd\controller.py", line 274, in start
+[WebServer]     raise self._thread_exception
+[WebServer]   File "F:\projects\hanasakinou\hanasakinou-py\.venv\Lib\site-packages\aiosmtpd\controller.py", line 235, in _run
+[WebServer]     self.server = self.loop.run_until_complete(self.server_coro)
+[WebServer]                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+[WebServer]   File "F:\anaconda\Lib\asyncio\base_events.py", line 653, in run_until_complete
+[WebServer]     return future.result()
+[WebServer]            ^^^^^^^^^^^^^^^
+[WebServer]   File "F:\anaconda\Lib\asyncio\base_events.py", line 1525, in create_server
+[WebServer]     raise OSError(err.errno, 'error while attempting '
+[WebServer] OSError: [Errno 10048] error while attempting to bind on address ('127.0.0.1', 18026): ͨ��ÿ���׽��ֵ�ַ(Э��/�����ַ/�˿�)ֻ����ʹ��һ�Ρ�
+Error: Process from config.webServer was not able to start. Exit code: 1
+

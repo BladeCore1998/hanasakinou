@@ -1,0 +1,27 @@
+icons [
+  'http://127.0.0.1:3000/favicon.ico?favicon.2d-31ki5002ce.ico',
+  'http://127.0.0.1:3000/icon.png?icon.3flderavzwclo.png'
+]
+home 1440 [ 1440, 50, 50 ]
+1440 about [ 'http://127.0.0.1:3000/wisteria/nou-portrait.webp', 600, 200 ]
+1440 account [ 'http://127.0.0.1:3000/wisteria/nou-portrait.webp', 600, 76 ]
+icons [
+  'http://127.0.0.1:3000/favicon.ico?favicon.2d-31ki5002ce.ico',
+  'http://127.0.0.1:3000/icon.png?icon.3flderavzwclo.png'
+]
+home 390 [ 390, 40, 40 ]
+390 about [ 'http://127.0.0.1:3000/wisteria/nou-portrait.webp', 600, 200 ]
+390 account [ 'http://127.0.0.1:3000/wisteria/nou-portrait.webp', 600, 76 ]
+icons [
+  'http://127.0.0.1:3000/favicon.ico?favicon.2d-31ki5002ce.ico',
+  'http://127.0.0.1:3000/icon.png?icon.3flderavzwclo.png'
+]
+home 320 [ 320, 34, 34 ]
+icons [
+  'http://127.0.0.1:3000/favicon.ico?favicon.2d-31ki5002ce.ico',
+  'http://127.0.0.1:3000/icon.png?icon.3flderavzwclo.png'
+]
+home 768 [ 768, 50, 50 ]
+maintenance signature OK
+missing-page signature OK
+failed image requests []

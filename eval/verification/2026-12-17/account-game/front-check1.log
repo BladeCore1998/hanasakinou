@@ -1,0 +1,21 @@
+$ pnpm lint && pnpm typecheck
+$ eslint .
+
+F:\projects\hanasakinou\hanasakinou-front\games\encore\stage.tsx
+  27:5  error  Error: This value cannot be modified
+
+Modifying a value returned from 'useState()', which should not be modified directly. Use the setter function to update instead.
+
+F:\projects\hanasakinou\hanasakinou-front\games\encore\stage.tsx:27:5
+  25 |   useEffect(() => {
+  26 |     let disposed = false;
+> 27 |     atlas.src = "/ornaments.webp";
+     |     ^^^^^ `atlas` cannot be modified
+  28 |     atlas.decode().then(() => {
+  29 |       if (disposed) return;
+  30 |       try { setBest(Number(localStorage.getItem(key)) || 0); } catch { /* 禁用存储也能游玩 */ }  react-hooks/immutability
+
+✖ 1 problem (1 error, 0 warnings)
+
+[ELIFECYCLE] Command failed with exit code 1.
+[ELIFECYCLE] Command failed with exit code 1.

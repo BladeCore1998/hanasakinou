@@ -1,0 +1,10 @@
+/ 200
+/api/v1/health 200
+/api/v1/ready 200
+/api/v1/catalog 200
+/about 200
+/games 200
+/account 200
+/bilibili-avatar.jpg 200
+/games/encore/ornaments.webp 200
+/api/v1/games/encore/rankings 200

@@ -1,0 +1,30 @@
+✓ Lockfile passes supply-chain policies (verified 10m ago)
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Progress: resolved 14, reused 10, downloaded 0, added 0
+Progress: resolved 62, reused 52, downloaded 0, added 0
+Progress: resolved 120, reused 98, downloaded 2, added 0
+Progress: resolved 161, reused 100, downloaded 15, added 0
+Progress: resolved 252, reused 183, downloaded 16, added 0
+Progress: resolved 341, reused 272, downloaded 22, added 0
+[WARN] Tarball download average speed 20 KiB/s (size 21 KiB) is below 50 KiB/s: https://registry.npmmirror.com/@rc-component/async-validator/-/async-validator-6.0.1.tgz (GET)
+Progress: resolved 434, reused 362, downloaded 23, added 0
+[WARN] 1 deprecated subdependencies found: glob@10.5.0
+Packages: +68
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 485, reused 431, downloaded 23, added 5
+Progress: resolved 485, reused 431, downloaded 23, added 10
+Progress: resolved 485, reused 431, downloaded 23, added 16
+Progress: resolved 485, reused 431, downloaded 23, added 24
+Progress: resolved 485, reused 431, downloaded 23, added 34
+Progress: resolved 485, reused 431, downloaded 23, added 35
+Progress: resolved 485, reused 431, downloaded 23, added 43
+Progress: resolved 485, reused 431, downloaded 23, added 59
+Progress: resolved 485, reused 431, downloaded 23, added 67
+Progress: resolved 485, reused 431, downloaded 23, added 68, done
+
+dependencies:
++ antd 6.6.5 (6.7.3 is available)
++ swr 2.5.1
++ zod 4.6.7
+
+Done in 19.3s using pnpm v11.12.0

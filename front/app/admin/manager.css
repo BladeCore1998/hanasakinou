@@ -1,0 +1,76 @@
+.admin-page { max-width: 900px; }
+.admin-page .panel { padding-bottom: 24px; }
+.admin-heading, .manager-tabs, .manager-actions, .manager .solid, .art-tools, .manager-tabs button {
+  display: flex; align-items: center; gap: 12px;
+}
+.admin-heading { justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+.admin-heading h1 { font-size: 25px; }
+.admin-heading small, .admin-heading a { color: #ac4571; font-size: 14px; }
+.admin-heading a { display: inline-flex; align-items: center; gap: 5px; }
+.admin-heading a:hover { color: var(--pink); }
+.admin-page:has(.auth-form) {
+  display: grid; align-items: center; min-height: 100svh;
+  width: min(92%, 950px); margin: 0 auto; padding-block: 24px;
+}
+.admin-page .panel:has(.auth-form) {
+  display: grid; grid-template-columns: 1.06fr 1fr;
+  overflow: hidden; padding: 0; box-shadow: 0 18px 56px #673e7912;
+}
+.admin-page .panel:has(.auth-form)::before {
+  content: "";
+  background: #f2eafa url(/wisteria/admin.webp) 44% 32% / cover no-repeat;
+}
+.admin-content { min-width: 0; }
+.admin-content:has(.auth-form) { padding: clamp(30px, 4vw, 50px); align-self: center; }
+.admin-content:has(.auth-form) .admin-heading { align-items: baseline; padding-bottom: 0; border: 0; }
+.admin-content:has(.auth-form) h1 { font-size: 30px; letter-spacing: .06em; margin-top: 4px; }
+.admin-page .auth-form { margin: 20px auto 0; gap: 10px; }
+.admin-page .auth-form h2 { font-size: 18px; }
+.admin-page .auth-form input:focus { outline: 2px solid #af89ce; outline-offset: 1px; }
+.admin-page .auth-switch { justify-self: center; }
+@media (max-width: 760px) {
+  .admin-page:has(.auth-form) { max-width: 460px; padding-block: 14px; }
+  .admin-page .panel:has(.auth-form) { grid-template-columns: minmax(0, 1fr); }
+  .admin-page .panel:has(.auth-form)::before { height: clamp(154px, 26svh, 250px); }
+  .admin-content:has(.auth-form) { padding: 20px clamp(18px, 6vw, 32px); }
+  .admin-content:has(.auth-form) h1 { font-size: 25px; }
+  .admin-page .auth-form { margin-top: 10px; gap: 6px; }
+}
+.admin-page .account button { margin-left: auto; }
+.manager button { font-size: 14px; font-weight: 500; }
+.manager button:not(.solid,[aria-pressed=true]) { color: #7b518c; }
+.manager button.danger { color: #bf3b62; }
+.manager button:not(.solid):hover { color: #cb4068; }
+.manager button:disabled { cursor: default; }
+.manager li div { flex: 1; }
+.manager li button, .manager li .role-label { white-space: nowrap; }
+.manager li { min-height: 72px; }
+.manager-tabs { margin: 22px 0; padding: 5px; border-radius: 14px; background: #faf4fa; }
+.manager-tabs button { padding: 11px; gap: 6px; flex: 1; justify-content: center; border-radius: 10px; }
+.manager-tabs button[aria-pressed=true] { color: #b53463; font-weight: 700; background: white; box-shadow: 0 2px 8px #74375814; }
+.manager [role=status], .manager [role=alert] { margin: 12px 0; color: #824279; font-size: 14px; }
+.song-editor fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.song-editor h2 { font-size: 19px; margin-bottom: 16px; }
+.song-fields { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+.song-editor label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; min-width: 0; }
+.song-editor input, .song-editor select {
+  font: inherit; font-weight: normal; border: 1px solid #e7dce9; border-radius: 10px; min-width: 0;
+  width: 100%; padding: 10px; color: inherit; background: #fffafd; height: 44px;
+}
+.song-editor input:read-only { color: var(--muted); }
+.art-tools { margin: 18px 0 10px; flex-wrap: wrap; }
+.art-tools button { padding: 10px; border-radius: 10px; background: #f4effa; }
+.art-options { display: flex; flex-wrap: wrap; margin: 12px 0; gap: 8px; }
+.art-options button { border: 2px solid transparent; border-radius: 12px; width: 90px; padding: 6px; }
+.art-options button[aria-pressed=true] { border-color: var(--pink); }
+.art-options span { display: block; font-size: 12px; overflow-wrap: anywhere; }
+.art-options img { border-radius: 7px; }
+.manager-actions { margin-top: 22px; gap: 22px; }
+@media (max-width: 600px) {
+  .song-fields { grid-template-columns: 1fr; }
+  .manager-tabs, .manager-tabs button { gap: 4px; }
+  .manager li { flex-wrap: wrap; gap: 8px; padding: 12px 0; }
+  .manager li div { min-width: 80px; }
+  .manager .cover { width: 38px; height: 38px; }
+  .manager li button { min-height: 36px; }
+}

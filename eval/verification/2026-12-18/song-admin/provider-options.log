@@ -1,0 +1,4 @@
+https://tools.applemediaservices.com/api/badges/get-it-on-itunes/black/en-us 404 application/json 22 {"status":"Not Found"}
+https://tools.applemediaservices.com/api/badges/download-on-itunes/black/en-us 404 application/json 22 {"status":"Not Found"}
+https://musicbrainz.org/ws/2/recording/?query=recording:"����" AND artist:"�ܽ���"&fmt=json&limit=3 200 application/json 20958 {"created":"2026-12-17T16:24:52.091Z","count":10,"offset":0,
+https://tools.applemediaservices.com/api/badges/download-on-itunes/black/zh-cn 404 application/json 22 {"status":"Not Found"}
