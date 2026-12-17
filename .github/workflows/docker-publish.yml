@@ -33,7 +33,10 @@ jobs:
     steps:
       - name: 为前后端生成同一时间戳标签
         id: tag
-        run: echo "tag=$(TZ=Asia/Shanghai date '+%Y%m%d%H%M%S')" >> "$GITHUB_OUTPUT"
+        run: |
+          tag=$(TZ=Asia/Shanghai date '+%Y%m%d%H%M%S')
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          printf '前后端均发布成功后，将以下内容写入 `docker/.env` 第一行。\n\n```dotenv\nIMAGE_TAG=%s\n```\n' "$tag" >> "$GITHUB_STEP_SUMMARY"
 
   publish:
     name: ${{ matrix.image }}
@@ -49,7 +52,7 @@ jobs:
           - image: front
             contexts: ""
           - image: backend
-            # 与 docker/docker-compose.yml 一致，供后端 COPY --from=encore 使用。
+            # 后端通过 COPY --from=encore 读取游戏规则和重放脚本。
             contexts: encore=./front/games/encore
     steps:
       - uses: actions/checkout@v6

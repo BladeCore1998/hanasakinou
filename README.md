@@ -8,9 +8,11 @@
 
 按[容器运行说明](docker/README.md)在 `docker/.env` 中统一配置 MySQL、Redis 和 RustFS，参见[配置样例](docker/.env.example)。MySQL 数据库与 RustFS 私有桶默认都叫 `hanasaki`。已有旧库 `hana` 时，请先阅读[旧库切换说明](docker/README.md#旧库切换)。在仓库根目录依次启动公共服务和应用。
 
+在 `docker/.env` 第一行填写[构建记录](https://github.com/BladeCore1998/hanasakinou/actions/workflows/docker-publish.yml)中前后端均发布成功的版本，例如 `IMAGE_TAG=20261218031027`。前端、API 和迁移任务共用该版本。
+
 ```powershell
 docker compose -f docker/docker-compose.common.yml up -d --wait
-docker compose -f docker/docker-compose.yml up -d --build --wait
+docker compose -f docker/docker-compose.yml up -d --pull always --wait
 ```
 
 应用启动时自动运行 Alembic，迁移成功后才启动 API。单独更新应用只需执行第二条命令。按[宿主机代理示例](deploy/nginx.conf.example)将 `/api/v1/` 转发至 `127.0.0.1:8000`，其余页面转发至 `127.0.0.1:3000`，通过服务器域名访问。

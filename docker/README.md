@@ -14,9 +14,15 @@
 - 前端为 `ghcr.io/bladecore1998/hanasakinou/front`
 - API 和迁移任务共用 `ghcr.io/bladecore1998/hanasakinou/backend`
 
-两个镜像共用东八区时间戳标签 `YYYYMMDDHHMMSS` 和 `sha-<7 位提交号>`。推送 `v1.2.3` 时还会生成 `v1.2.3` 和 `1.2.3`，不生成 `latest`。默认构建 `linux/amd64`，在 **Actions → Build and Publish Images → Run workflow** 中可选择同时构建 `linux/arm64`。
+前端、API 和迁移任务共用一个东八区时间戳版本号（`YYYYMMDDHHMMSS`）。在 [Actions](https://github.com/BladeCore1998/hanasakinou/actions/workflows/docker-publish.yml) 中确认前后端均发布成功后，将运行摘要中的版本配置复制到 `docker/.env` 第一行。例如
 
-工作流使用内置的 `GITHUB_TOKEN`。如需允许匿名拉取，首次发布后请分别将两个包的[可见性设为 Public](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)。现有 Compose 仍从本地源码构建。
+```dotenv
+IMAGE_TAG=20261218031027
+```
+
+Compose 直接从 GHCR 拉取指定版本。版本号必填，镜像标签必须已存在。工作流还保留 `sha-<7 位提交号>` 供追溯。推送 `v1.2.3` 时还会生成 `v1.2.3` 和 `1.2.3`，不生成 `latest`。默认构建 `linux/amd64`，在 **Actions → Build and Publish Images → Run workflow** 中可选择同时构建 `linux/arm64`。
+
+工作流使用内置的 `GITHUB_TOKEN`。如需允许匿名拉取，首次发布后请分别将两个包的[可见性设为 Public](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)。
 
 ## 首次启动
 
@@ -28,7 +34,7 @@
 docker compose -f docker/docker-compose.common.yml config --quiet
 docker compose -f docker/docker-compose.yml config --quiet
 docker compose -f docker/docker-compose.common.yml up -d --wait
-docker compose -f docker/docker-compose.yml up -d --build --wait
+docker compose -f docker/docker-compose.yml up -d --pull always --wait
 docker compose -f docker/docker-compose.yml ps -a
 python deploy/smoke.py --attempts 30
 ```
@@ -91,7 +97,13 @@ Compose 不运行 Nginx。将[代理示例](../deploy/nginx.conf.example)合并�
 
 ## 更新与停止
 
-更新前备份数据库，保留上一版镜像。仅更新应用时，重复执行应用的 `up -d --build --wait` 命令。API 构建通过 `encore` 上下文读取前端游戏规则和重放程序，请一起构建前后端。部署到公网前在入口配置 HTTPS，并将 `SECURE_COOKIE` 设为 `true`。若接入上游代理，按实际受信任代理配置来源 IP。
+更新前备份数据库，记下当前版本号。仅更新应用时，修改 `docker/.env` 第一行的 `IMAGE_TAG`，在仓库根目录执行以下命令。公共服务版本保持不变。
+
+```powershell
+docker compose -f docker/docker-compose.yml up -d --pull always --wait
+```
+
+部署到公网前在入口配置 HTTPS，并将 `SECURE_COOKIE` 设为 `true`。若接入上游代理，按实际受信任代理配置来源 IP。
 
 故障时分组查看日志。修复后重新执行对应的启动命令。
 
