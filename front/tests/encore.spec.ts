@@ -3,7 +3,8 @@ import {expect, test, type Page} from "@playwright/test";
 const frame = (page:Page) => page.frameLocator(".gh-player iframe");
 
 async function login(page: Page) {
-  await page.goto("/games?play=encore-v1");
+  await page.goto("/games?game=encore");
+  await expect(page.locator(".gh-player iframe")).toHaveAttribute("src",/^http:\/\/localhost:\d+\/play\/encore-v1\/live\/index\.html$/);
   await frame(page).getByRole("button",{name:"登录挑战"}).tap();
   await page.locator("#identity").fill("editor");
   await page.locator("#password").fill(process.env.E2E_PASSWORD!);

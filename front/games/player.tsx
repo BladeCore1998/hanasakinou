@@ -36,6 +36,7 @@ export function Frame({game,url,user,unavailable,login}:{
   game:Pick<Game,"title"|"live"|"verified"|"id"|"version">;url:string;user?:string|null;unavailable:boolean;login:()=>void
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const previewSave = useRef<string|null>(null);
   const [ready,setReady] = useState(false);
   const origin = new URL(url).origin;
   useLayoutEffect(()=>{
@@ -47,6 +48,18 @@ export function Frame({game,url,user,unavailable,login}:{
     async function invoke(method:string,payload:Record<string,unknown>) {
       if (method==="session") return {loggedIn:!!user, unavailable, local:game.verified ? progress(user) : {}};
       if (method==="login") { if (!user) login(); return; }
+      if (!game.verified && (method==="saveProgress" || method==="loadProgress")) {
+        const key = "hana:progress:"+game.version+":"+(user ?? "local:guest");
+        if (method==="loadProgress") {
+          const data = game.live ? localStorage.getItem(key) : previewSave.current;
+          return data === null ? null : JSON.parse(data);
+        }
+        const data = JSON.stringify(payload.value);
+        if (!data || data.length>16384) throw Error("存档须为不超过 16384 个字符的 JSON");
+        if (game.live) localStorage.setItem(key,data);
+        else previewSave.current = data;
+        return;
+      }
       if (method==="rankings") {
         if (!game.live) return {entries:[],mine:null};
         return rankings(game.id,payload.kind==="speed"?"speed":"score");
@@ -72,13 +85,17 @@ export function Frame({game,url,user,unavailable,login}:{
     }
     function receive(event:MessageEvent) {
       const target = frame.current?.contentWindow;
-      if (!target || event.source!==target || event.origin!==origin) return;
+      // Sandboxed community games have opaque origins. Reply only to the caller's port.
+      if (!target || event.source!==target || event.origin!==(game.verified ? origin : "null")) return;
+      const port = event.ports[0];
+      if (!port) return;
       const msg = event.data;
       if (msg?.channel!=="hana:game:1" || !Number.isSafeInteger(msg.id) || typeof msg.method!=="string") return;
       if (Date.now()-windowStart>10000) {windowStart=Date.now(); count=0;}
       if (++count>40 && !game.verified) return;
       function send(reply:object) {
-        if (active) target?.postMessage({channel:"hana:reply:1",id:msg.id,...reply},origin);
+        if (active) port.postMessage(reply);
+        port.close();
       }
       void invoke(msg.method,msg.payload ?? {}).then(result=>send({result}),err=>send({
         error:err instanceof Error && !(err instanceof z.ZodError) ? err.message : "SDK 参数无效"
@@ -91,7 +108,7 @@ export function Frame({game,url,user,unavailable,login}:{
     {!ready && <span role="status">正在加载游戏…</span>}
     <iframe ref={frame} title={game.title} src={url} referrerPolicy="origin"
       onLoad={()=>requestAnimationFrame(()=>requestAnimationFrame(()=>setReady(true)))}
-      sandbox={"allow-scripts allow-same-origin"+(game.verified?" allow-downloads":"")}/>
+      sandbox={game.verified ? "allow-scripts allow-same-origin allow-downloads" : "allow-scripts"}/>
   </div>;
 }
 

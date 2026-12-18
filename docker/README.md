@@ -94,7 +94,7 @@ Compose 按项目名 `hanasakinou` 管理三个命名卷，沿用原有卷名。
 
 ## 小游戏资源
 
-发布前在 `.env` 设置独立注册域下的 `GAME_DOMAIN`，配置通配 DNS、HTTPS 和 [Nginx 游戏虚拟主机](../deploy/nginx.conf.example)。API 使用命名卷 `game-files` 保存投稿，备份 MySQL 时同时保存该卷。[接入与部署说明](../docs/小游戏接入与部署.md)列出本地预览、清理与构建步骤。
+发布前在 `.env` 设置与主站分开的固定游戏主机名 `GAME_DOMAIN`（不带协议或路径），为该主机配置 DNS、HTTPS 和 [Nginx 游戏虚拟主机](../deploy/nginx.conf.example)。API 使用命名卷 `game-files` 保存投稿，备份 MySQL 时同时保存该卷。[接入与部署说明](../docs/小游戏接入与部署.md)列出本地预览、清理与构建步骤。
 
 ## 外部访问
 

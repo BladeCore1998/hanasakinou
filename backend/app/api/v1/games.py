@@ -8,7 +8,6 @@ from time import time
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -262,7 +261,7 @@ def launch_game(request: Request, db: DB, game_id: str):
     row = db.execute(listing(Game.published == Version.id).where(Game.id == game_id)).first()
     if not row:
         raise HTTPException(404, "作品未上线或已下架")
-    return {"url": f"{game_origin(request, row[1].id)}/play/live/index.html", "game": describe(*row)}
+    return {"url": f"{play_base(request)}/{row[1].id}/live/index.html", "game": describe(*row)}
 
 
 @router.get("/versions/{version_id}/launch")
@@ -279,47 +278,36 @@ def launch(request: Request, db: DB, version_id: str, latest: bool = False):
             version.preview_until = int(time()) + 3600
             db.commit()
         token = version.preview_key
-    return {"url": f"{game_origin(request, version.id)}/play/{token}/index.html",
+    return {"url": f"{play_base(request)}/{version.id}/{token}/index.html",
             "game": details(db, game, version)}
 
 
-def game_origin(request, label):
+def play_base(request):
     domain = request.app.state.settings.game_domain
     scheme = "http" if domain.startswith("localhost:") else "https"
-    return f"{scheme}://{label}.{domain}"
+    return f"{scheme}://{domain}/play"
 
 
 @router.get("/local-preview")
 def local_preview(request: Request, user: User):
-    # A fresh origin per session, never shared with a hosted version or another author.
-    return {"origin": game_origin(request, "local-" + secrets.token_hex(16)),
+    return {"base": f"{play_base(request)}/local/{secrets.token_hex(16)}",
             "extensions": list(files.TYPES)}
 
 
-@assets.get("/play/setup.html")
-@assets.get("/play/preview-worker.js")
-def preview_runtime(request: Request):
-    domain = request.app.state.settings.game_domain
-    if not re.fullmatch(r"local-[0-9a-f]{32}\." + re.escape(domain), request.headers["host"]):
+@assets.get("/play/local/{session}/index.html")
+def preview_runtime(session: str):
+    if not re.fullmatch(r"[0-9a-f]{32}", session):
         raise HTTPException(404)
     templates = files.ROOT / "app/templates"
-    if request.url.path == "/play/setup.html":
-        return FileResponse(templates / "local-preview.html", media_type="text/html", headers={
-            "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; worker-src 'self'",
-            "Cache-Control": "no-store",
-        })
-    config = dict(types=files.TYPES, headers=files.game_headers(),
-                  sdk=(templates / "hana-sdk.js").read_text(encoding="utf-8"))
-    script = (templates / "preview-worker.js").read_text(encoding="utf-8")
-    return Response("const config = " + json.dumps(config) + ";\n" + script,
-                    media_type="text/javascript", headers={"Cache-Control": "no-store"})
+    config = dict(types=files.TYPES, sdk=(templates / "hana-sdk.js").read_text(encoding="utf-8"))
+    html = (templates / "local-preview.html").read_text(encoding="utf-8")
+    return Response(html.replace("/*CONFIG*/", json.dumps(config)), media_type="text/html",
+                    headers=files.game_headers("blob:"))
 
 
-@assets.get("/play/{token}/{name:path}")
-def asset(request: Request, db: DB, token: str, name: str):
-    host = request.headers["host"]
-    version_id = host.partition(".")[0]
-    if host != version_id + "." + request.app.state.settings.game_domain:
+@assets.get("/play/{version_id}/{token}/{name:path}")
+def asset(request: Request, db: DB, version_id: str, token: str, name: str):
+    if not re.fullmatch(r"encore-v1|[0-9a-f]{32}", version_id):
         raise HTTPException(404)
     game, version = find(db, version_id)
     if token == "live":
@@ -327,7 +315,8 @@ def asset(request: Request, db: DB, token: str, name: str):
             raise HTTPException(404)
     elif not version.preview_key or version.preview_key != token or version.preview_until < time():
         raise HTTPException(404)
-    result = files.serve(request, version, name, token != "live")
+    prefix = f"{play_base(request)}/{version_id}/{token}/"
+    result = files.serve(request, version, name, token != "live", prefix)
     db.close()
     return result
 

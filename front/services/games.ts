@@ -19,7 +19,7 @@ const board = z.object({
 });
 export const catalog = () => request("games", game.array());
 export const localPreview = (user:string) => request("games/local-preview",
-  z.object({origin:z.string().url(),extensions:z.array(z.string())}),"GET",undefined,user);
+  z.object({base:z.string().url(),extensions:z.array(z.string())}),"GET",undefined,user);
 export const versions = (user:string,review:boolean) =>
   request("games/versions?review="+review, game.array(), "GET", undefined, user);
 export const loadGame = (id:string,mode:"game"|"play"|"preview") =>

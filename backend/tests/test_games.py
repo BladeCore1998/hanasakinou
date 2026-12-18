@@ -115,20 +115,37 @@ def test_new_build_can_keep_only_its_own_games_cover(client, tmp_path):
     assert client.post(VERSIONS, json=dict(newer, game_id=other["id"])).status_code == 403
 
 
+def test_fixed_game_host_and_version_path(client):
+    client.app.state.settings.game_domain = "test-game.hanasakinou.cn"
+    origin = "https://test-game.hanasakinou.cn"
+    path = "/play/encore-v1/live/index.html"
+    for endpoint in ("/encore/launch", "/versions/encore-v1/launch"):
+        assert client.get(GAMES + endpoint).json()["url"] == origin + path
+    sdk = path.replace("index.html", "hana-sdk.js")
+    assert client.get(origin + sdk).status_code == 200
+    assert client.get(sdk).status_code == 404
+    assert client.get(origin + GAMES).status_code == 404
+    assert client.get("https://encore-v1.test-game.hanasakinou.cn" + sdk).status_code == 404
+    assert client.get(origin + "/play/live/halo.js").status_code == 404
+
+
 def test_local_preview_isolated_from_hosted_versions(client):
     endpoint = GAMES + "/local-preview"
     assert client.get(endpoint).status_code == 401
     sign_in(client)
-    origin = client.get(endpoint).json()["origin"]
-    assert origin != client.get(endpoint).json()["origin"]
+    base = client.get(endpoint).json()["base"]
+    assert base.startswith("http://localhost:8000/play/local/")
+    assert base != client.get(endpoint).json()["base"]
     assert client.get(VERSIONS).json() == []
-    for path in ("/play/setup.html", "/play/preview-worker.js"):
-        assert client.get(path).status_code == 404
-        assert client.get("http://encore-v1.localhost:8000" + path).status_code == 404
-        response = client.get(origin + path)
-        assert response.status_code == 200
-        assert response.headers["cache-control"] == "no-store"
-    assert client.get(origin + "/play/local/index.html").status_code == 404
+    path = "/index.html"
+    assert client.get(base.replace("http://localhost:8000", "") + path).status_code == 404
+    assert client.get("http://localhost:8000/play/local/live" + path).status_code == 404
+    response = client.get(base + path)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert "allow-same-origin" not in response.headers["content-security-policy"]
+    assert "HanaGame" in response.text
+    assert client.get(base + "/files/index.html").status_code == 404
 
 
 def test_release_sdk_and_withdrawal(client, tmp_path):
@@ -146,6 +163,8 @@ def test_release_sdk_and_withdrawal(client, tmp_path):
     assert client.post(base + "/author?action=finish").status_code == 200
     assert client.put(target, content=b"xxxx").status_code == 403
     preview = client.get(base + "/launch").json()["url"]
+    assert preview.startswith(f"http://localhost:8000/play/{vid}/")
+    assert client.get(f"http://localhost:8000/play/{vid}/live/index.html").status_code == 404
     assert client.get(preview).text == "test"
     assert client.get("/play/live/index.html").status_code == 404
     assert client.post(base + "/author?action=submit").status_code == 200
@@ -159,8 +178,12 @@ def test_release_sdk_and_withdrawal(client, tmp_path):
     assert review("publish").json()["live"]
     assert client.get(preview).status_code == 404
     public = client.get(base + "/launch").json()["url"]
+    assert public == f"http://localhost:8000/play/{vid}/live/index.html"
     result = client.get(public)
     assert result.content == b"test" and "sandbox" in result.headers["Content-Security-Policy"]
+    assert "allow-same-origin" not in result.headers["Content-Security-Policy"]
+    assert f"http://localhost:8000/play/{vid}/live/" in result.headers["Content-Security-Policy"]
+    assert result.headers["access-control-allow-origin"] == "*"
     assert "HanaGame" in client.get(public.replace("index.html", "hana-sdk.js")).text
     def score(value, kind="score", game=gid):
         return client.post(f"{GAMES}/{game}/scores", json={"version":vid,"kind":kind,"value":value})

@@ -173,7 +173,7 @@ def discard_incomplete(db: Session, storage: Path):
     remove_versions(db, storage, list(rows))
 
 
-def serve(request: Request, version: GameVersion, name: str, private: bool):
+def serve(request: Request, version: GameVersion, name: str, private: bool, prefix: str):
     if name == "hana-sdk.js":
         file = ROOT / "app/templates/hana-sdk.js"
     else:
@@ -184,19 +184,21 @@ def serve(request: Request, version: GameVersion, name: str, private: bool):
     if not file.is_file():
         raise HTTPException(404, "游戏资源缺失")
     return FileResponse(file, media_type=TYPES[name.rsplit(".", 1)[-1].lower()], headers=game_headers(
-        version.id == "encore-v1", private or name.endswith(".html")
+        prefix, version.id == "encore-v1", private or name.lower().endswith(".html")
     ))
 
 
-def game_headers(official=False, private=True):
+def game_headers(prefix: str, official=False, private=True):
+    # Uploaded games have opaque origins. Limit each document to its own asset directory.
     policy = (
-        "sandbox allow-scripts allow-same-origin" + (" allow-downloads" if official else "") +
-        "; default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
-        "img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; "
-        "connect-src 'self'; worker-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'"
+        "sandbox allow-scripts" + (" allow-same-origin allow-downloads" if official else "") +
+        f"; default-src 'none'; script-src {prefix} 'unsafe-inline'; style-src {prefix} 'unsafe-inline'; "
+        f"img-src {prefix} data: blob:; media-src {prefix} data: blob:; font-src {prefix} data:; "
+        f"connect-src {prefix}; worker-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'"
     )
     return {
         "Content-Security-Policy": policy,
+        "Access-Control-Allow-Origin": "*",
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
         "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",

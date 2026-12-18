@@ -63,11 +63,11 @@ server {
     }
 }
 
-# 在独立注册域名的 HTTPS 虚拟主机内使用，证书和通配 DNS 按部署环境配置。
+# 合并到固定游戏域名的 HTTPS 虚拟主机。示例由前置代理终结 TLS。
 # GAME_DOMAIN=games.example.net。不要在该域名上托管官网或账号 API。
 server {
     listen 80;
-    server_name *.games.example.net;
+    server_name games.example.net;
     location /play/ {
         proxy_set_header Host $host;
         proxy_set_header Cookie "";

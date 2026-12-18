@@ -1,25 +1,89 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>本地试玩资源</title>
+<title>本地试玩</title>
 <script>
-// Keep files in this page, so an idle worker can restart without disk storage.
-const host = new URL(document.referrer).origin;
-const files = new Map();
-navigator.serviceWorker?.addEventListener("message", event => {
-  const blob = files.get(event.data);
-  event.ports[0].postMessage(blob);
-  if (!blob) parent.postMessage({missing: event.data}, host);
-});
-window.addEventListener("message", async event => {
-  if (event.source !== parent || event.origin !== host || files.size) return;
+(async () => {
+  const config = /*CONFIG*/;
+  const host = new URL(document.referrer).origin;
+  const root = new URL(".", location.href).href;
+  const report = error => parent.postMessage({gameError:String(error?.message ?? error)}, host);
+  const {port1,port2} = new MessageChannel();
+  parent.postMessage(root.slice(0,-1), host, [port2]);
   try {
-    for (const {path, blob} of event.data) files.set(path, blob);
-    const registration = await navigator.serviceWorker.register("./preview-worker.js");
-    window.addEventListener("pagehide", () => registration.unregister(), {once:true});
-    await navigator.serviceWorker.ready;
-    parent.postMessage("ready", host);
-  } catch {
-    parent.postMessage("unsupported", host);
+    const parts = await new Promise(resolve => port1.onmessage = e => resolve(e.data));
+    port1.close();
+    // Blob URLs must be created inside this opaque sandbox, never on the account origin.
+    const files = new Map();
+    for (const {path,blob} of parts) {
+      const type = config.types[path.split(".").pop().toLowerCase()];
+      files.set(new URL(path,root).href, blob.slice(0,blob.size,type));
+    }
+    files.set(root+"hana-sdk.js", new Blob([config.sdk],{type:"text/javascript"}));
+    const urls = new Map();
+    function key(path,base=root) {
+      const url = new URL(path,base);
+      url.search = url.hash = "";
+      return url.href;
+    }
+    function resolve(path,base=root) {
+      if (/^(data:|blob:|#)/i.test(path)) return path;
+      const name = key(path,base);
+      if (!files.has(name)) {
+        parent.postMessage({missing:decodeURIComponent(name.replace(root,""))},host);
+        return "";
+      }
+      if (!urls.has(name)) urls.set(name,URL.createObjectURL(files.get(name)));
+      return urls.get(name);
+    }
+    // Blob modules have no directory. Map their relative imports back to the selected tree.
+    const imports = {};
+    for (const [name,blob] of files) {
+      if (blob.type==="text/javascript") {
+        const code = (await blob.text()).replace(/(\b(?:from\s*|import\s*(?:\(\s*)?))(["'])(\.{1,2}\/[^"']+)\2/g,
+          (_,start,q,path)=>start+q+key(path,name)+q);
+        files.set(name,new Blob([code],{type:blob.type}));
+        imports[name]=resolve(name);
+      }
+    }
+    function css(text,base) {
+      return text.replace(/url\(\s*(['"]?)(.*?)\1\s*\)/gi,(_,q,path)=>'url("'+resolve(path,base)+'")');
+    }
+    for (const [name,blob] of files) {
+      if (blob.type==="text/css") files.set(name,new Blob([css(await blob.text(),name)],{type:blob.type}));
+    }
+    const html = await files.get(root+"index.html").text();
+    const doc = new DOMParser().parseFromString(html,"text/html");
+    for (const node of doc.querySelectorAll("[src],link[href],[poster]")) {
+      for (const attr of ["src","href","poster"]) {
+        if (node.hasAttribute(attr)) node.setAttribute(attr,resolve(node.getAttribute(attr)));
+      }
+    }
+    for (const style of doc.querySelectorAll("style")) style.textContent=css(style.textContent,root);
+    for (const node of doc.querySelectorAll("[style]")) node.setAttribute("style",css(node.getAttribute("style"),root));
+    const map = doc.createElement("script");
+    map.type = "importmap";
+    map.textContent = JSON.stringify({imports});
+    doc.head.prepend(map);
+    document.open();
+    addEventListener("error",e=>{if(e.message) report(e.message)});
+    addEventListener("unhandledrejection",e=>report(e.reason));
+    const fetchBlob = window.fetch.bind(window);
+    window.fetch = async (input,init) => {
+      const url = resolve(input instanceof Request ? input.url : String(input));
+      return url ? fetchBlob(url,init) : new Response(null,{status:404});
+    };
+    const open = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function(method,path,...options) {
+      return open.call(this,method,resolve(path),...options);
+    };
+    for (const element of [HTMLImageElement,HTMLMediaElement,HTMLScriptElement]) {
+      const descriptor = Object.getOwnPropertyDescriptor(element.prototype,"src");
+      Object.defineProperty(element.prototype,"src",{...descriptor,set(path){descriptor.set.call(this,resolve(path))}});
+    }
+    document.write((doc.doctype?"<!doctype html>":"")+doc.documentElement.outerHTML);
+    document.close();
+  } catch (error) {
+    report(error);
   }
-});
+})();
 </script>

@@ -18,7 +18,17 @@ test("HTML 草稿、预览、审核、SDK 记分、ZIP 更新与下架",async({p
   const card=page.locator(".gh-card").filter({hasText:title});
   const html=`<!doctype html><meta charset="utf-8"><script src="./hana-sdk.js"></script>
     <button onclick="play()">回答</button><p>已加载</p>
-    <script>async function play(){
+    <script>
+    (async()=>{
+      let isolated=false;
+      try { localStorage.getItem("test") } catch { isolated=true }
+      if (isolated && self.origin==="null") {
+        const progress=await HanaGame.loadProgress();
+        await HanaGame.saveProgress({visits:(progress?.visits ?? 0)+1});
+        document.body.dataset.visits=(await HanaGame.loadProgress()).visits;
+      }
+    })();
+    async function play(){
       try{await HanaGame.submitScore(86,"score","花灯");
       const board=await HanaGame.rankings();
       document.querySelector("p").textContent=board.mine.name+board.mine.value}
@@ -32,6 +42,7 @@ test("HTML 草稿、预览、审核、SDK 记分、ZIP 更新与下架",async({p
   await expect(button("本地试玩")).toBeDisabled();
   await page.getByLabel("HTML 或 ZIP").setInputFiles({name:"测验.html",mimeType:"text/html",buffer:Buffer.from(html)});
   await button("本地试玩").click();
+  await expect(game.locator("body")).toHaveAttribute("data-visits","1");
   await game.getByText("回答").click();
   await expect(game.getByText(/已发布的游戏/)).toBeVisible();
   await button("重新加载游戏").click();
@@ -42,6 +53,7 @@ test("HTML 草稿、预览、审核、SDK 记分、ZIP 更新与下架",async({p
   await page.getByRole("checkbox").check();
   await button("上传并保存草稿").click();
   await card.getByText("预览").click();
+  await expect(game.locator("body")).toHaveAttribute("data-visits","1");
   await game.getByText("回答").click();
   await expect(game.getByText(/已发布的游戏/)).toBeVisible();
   await page.getByText("大厅",{exact:true}).click();
@@ -51,6 +63,9 @@ test("HTML 草稿、预览、审核、SDK 记分、ZIP 更新与下架",async({p
   await button("投稿审核").click();
   await card.getByText("通过并发布").click();
   await card.getByText("开始游戏").click();
+  await expect(game.locator("body")).toHaveAttribute("data-visits","1");
+  await button("重新加载游戏").click();
+  await expect(game.locator("body")).toHaveAttribute("data-visits","2");
   await game.getByText("回答").click();
   await expect(game.getByText("花灯86")).toBeVisible();
   await button("社区排行榜").click();
@@ -100,14 +115,27 @@ test("手机端本地试玩目录，加载相对路径模块和数据，提示�
     import {level} from "./level.js";
     const response=await fetch("./关卡.json?v=1");
     const data=await response.json();
+    const label=await new Promise((resolve,reject)=>{
+      const xhr=new XMLHttpRequest();
+      xhr.open("GET","./label.txt");
+      xhr.onload=()=>resolve(xhr.responseText);
+      xhr.onerror=reject;
+      xhr.send();
+    });
     const button=document.querySelector("button");
-    button.textContent=level+data.name;
+    button.textContent=level+label+data.name;
     button.onclick=()=>{throw Error("关卡加载失败")};
-    await fetch("./missing.png");
+    await fetch("./missing.png").catch(()=>{});
   `);
-  await writeFile(join(folder,"js","level.js"),'export const level="第一关";');
+  await writeFile(join(folder,"js","level.js"),'export const level="第一";');
+  await writeFile(join(folder,"label.txt"),"关");
   await writeFile(join(folder,"关卡.json"),'{"name":"花园"}');
   await page.getByLabel("游戏目录").setInputFiles(folder);
+  const requests:string[]=[];
+  page.on("request",request=>{
+    const url=new URL(request.url());
+    if (url.pathname.startsWith("/play/")) requests.push(request.method()+" "+url.pathname);
+  });
   await button("本地试玩").click();
   const game=page.frameLocator(".gh-player iframe");
   await expect(game.getByText("第一关花园")).toBeVisible();
@@ -115,8 +143,15 @@ test("手机端本地试玩目录，加载相对路径模块和数据，提示�
   await expect(dialog.getByRole("alert")).toContainText("missing.png");
   await game.getByText("第一关花园").click();
   await expect(dialog.getByRole("alert")).toContainText("关卡加载失败");
+  expect(requests).toEqual([expect.stringMatching(/^GET \/play\/local\/[a-f0-9]{32}\/index\.html$/)]);
   await button("返回投稿").click();
   await expect(button("本地试玩")).toBeEnabled();
+  // The same module graph must load from the hosted draft with an opaque origin.
+  await page.getByLabel("游戏名称").fill("多文件草稿");
+  await page.getByRole("checkbox").check();
+  await button("上传并保存草稿").click();
+  await page.getByRole("article").filter({hasText:"多文件草稿"}).getByText("预览").click();
+  await expect(game.getByText("第一关花园")).toBeVisible();
 });
 
 test("封面与作者昵称随游戏展示，修改资料后重新审核上架", async ({page}, info) => {

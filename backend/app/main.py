@@ -40,7 +40,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def handle_request(request: Request, call_next):
         request.state.request_id = uuid.uuid4().hex
         domain = request.app.state.settings.game_domain
-        if request.headers.get("host", "").endswith("." + domain) != request.url.path.startswith("/play/"):
+        host = request.headers.get("host", "").lower()
+        if host.endswith("." + domain) or (host == domain) != request.url.path.startswith("/play/"):
             return Response(status_code=404)
         if request.method not in {"GET", "HEAD", "OPTIONS"} and (
             request.headers.get("x-hana-client") != "web"
