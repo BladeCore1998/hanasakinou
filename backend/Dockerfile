@@ -2,7 +2,7 @@ FROM node:24.24.0-bookworm-slim AS gamebuilder
 WORKDIR /web
 ENV CI=true
 RUN npm install --global pnpm@11.12.0
-COPY --from=gamefront package.json pnpm-lock.yaml ./
+COPY --from=gamefront package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY --from=gamefront games ./games
 COPY --from=gamefront public/games ./public/games
