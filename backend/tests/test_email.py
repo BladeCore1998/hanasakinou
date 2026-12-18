@@ -17,6 +17,7 @@ EMAIL = "guest@example.com"
 SEND = API + "/auth/email-code"
 REGISTER = API + "/auth/register"
 RESET = API + "/auth/reset-password"
+CHANGE = API + "/auth/change-password"
 GAME = API + "/games/encore/start"
 
 
@@ -66,6 +67,21 @@ def test_verification_message(purpose, action):
     assert "cid:" + avatar["Content-ID"][1:-1] in html
 
 
+def test_review_message_escapes_author_and_moderator_text(monkeypatch):
+    from app.config import Settings
+
+    sent = []
+    monkeypatch.setattr(mail, "_send", lambda settings, msg: sent.append(msg))
+    settings = Settings(_env_file=None, mail_from="sender@example.com")
+    mail.send_review(settings, EMAIL, "<花灯>", "投稿已退回", "请修改 <说明> & 封面")
+    msg = BytesParser(policy=policy.default).parsebytes(sent[0].as_bytes())
+    assert msg["To"] == EMAIL and msg["From"] == settings.mail_from
+    assert "投稿已退回" in msg["Subject"]
+    assert "请修改 <说明> & 封面" in msg.get_body(("plain",)).get_content()
+    html = msg.get_body(("html",)).get_content()
+    assert "&lt;花灯&gt;" in html and "&lt;说明&gt; &amp; 封面" in html
+
+
 def test_leading_zero_and_invalid_code_formats(client, inbox, monkeypatch):
     monkeypatch.setattr("app.services.verification.secrets.randbelow", lambda _: 7)
     data = issue(client, inbox)
@@ -95,6 +111,9 @@ def test_register_login_reset_game(client, inbox):
     assert result.status_code == 201
     assert result.json()["admin"] is False
     assert result.json()["email"] == EMAIL
+    nickname = result.json()["nickname"]
+    assert nickname.startswith("小花浓") and len(nickname) == 9 and nickname[3:].isdigit()
+    assert client.get(API + "/me").json()["nickname"] == nickname
     assert client.post(REGISTER, json=account).status_code == 400
     client.headers["X-Hana-Account"] = result.json()["username"]
     assert client.post(GAME).json()["sequence"][:2] == [1, 1]
@@ -111,6 +130,44 @@ def test_register_login_reset_game(client, inbox):
         assert client.post(API + "/login", json=login).status_code == 200
         with Session(client.app.state.engine) as db:
             assert len(list(db.scalars(select(Login)))) == 1
+
+
+def test_change_password_requires_current_account(client, inbox):
+    data = issue(client, inbox)
+    change = {"current_password": data["password"], "new_password": secrets.token_urlsafe()}
+    assert client.post(CHANGE, json=change).status_code == 401
+    user = client.post(REGISTER, json=data).json()
+    client.headers["X-Hana-Account"] = "other"
+    assert client.post(CHANGE, json=change).status_code == 409
+    client.headers["X-Hana-Account"] = user["username"]
+    for invalid in ({"email": EMAIL}, {"new_password": "a" * 7}, {"new_password": "a" * 65}):
+        result = client.post(CHANGE, json=change | invalid)
+        assert result.status_code == 422 and data["password"] not in result.text
+    reset = issue(client, inbox, "reset")
+    for invalid in ({"current_password": secrets.token_urlsafe()}, {"new_password": data["password"]}):
+        assert client.post(CHANGE, json=change | invalid).status_code == 400
+    assert client.get(API + "/me").json() == user
+    assert client.post(RESET, json=reset).status_code == 200
+
+
+def test_change_password_rotates_session_and_revokes_reset_code(client, inbox):
+    data = issue(client, inbox)
+    user = client.post(REGISTER, json=data).json()
+    client.headers["X-Hana-Account"] = user["username"]
+    login = {"username": EMAIL, "password": data["password"]}
+    change = {"current_password": data["password"], "new_password": secrets.token_hex(32)}
+    original = client.cookies["hana_session"]
+    with TestClient(client.app, headers=HEADERS) as second:
+        assert second.post(API + "/login", json=login).status_code == 200
+        reset = issue(client, inbox, "reset")
+        assert client.post(CHANGE, json=change).json() == {"updated": True}
+        assert client.cookies["hana_session"] != original
+        assert client.get(API + "/me").json() == user
+        assert second.get(API + "/me").json()["username"] is None
+        assert second.post(RESET, json=reset).status_code == 400
+        assert second.post(API + "/login", json=login).status_code == 401
+        login["password"] = change["new_password"]
+        assert second.post(API + "/login", json=login).json() == user
 
 
 def test_lockout_expiry_and_resend(client, inbox):
@@ -199,3 +256,10 @@ def test_existing_accounts_after_migration(database):
         )
         assert response.status_code == 200
         assert response.json()["email"] is None
+        assert response.json()["nickname"].startswith("小花浓")
+        assert len(response.json()["nickname"]) == 9
+        change = {"current_password": password, "new_password": secrets.token_hex(4)}
+        c.headers.update(HEADERS | {"X-Hana-Account": "legacy"})
+        assert c.post(CHANGE, json=change).status_code == 200
+        login = {"username": "legacy", "password": change["new_password"]}
+        assert c.post(API + "/login", json=login).status_code == 200

@@ -1,8 +1,9 @@
-import { Arcade } from "@/games/encore/arcade";
-import "./encore.css";
+import { Suspense } from "react";
+import { Hall } from "@/games/hall";
+import "./hall.css";
 
-export const metadata = { title: "小游戏 · 花咲浓的圣诞返场" };
+export const metadata = { title: "小游戏大厅 · 花咲浓" };
 
 export default function Games() {
-  return <Arcade />;
+  return <Suspense fallback={<p>正在加载小游戏…</p>}><Hall/></Suspense>;
 }

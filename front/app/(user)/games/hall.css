@@ -1,0 +1,86 @@
+.gh {width:min(1100px,92%);margin:clamp(24px,5vw,64px) auto 64px}
+.gh-head,.gh-actions,.gh-toolbar {display:flex;align-items:center;gap:10px}
+.gh-head {justify-content:space-between;margin-bottom:24px}
+.gh-head small {display:flex;align-items:center;gap:8px;letter-spacing:3px;font:700 12px var(--sans);color:var(--accent)}
+.gh h1 {font:var(--page-title);margin:6px 0 0}
+.gh h2,.gh-sheet h2 {font:var(--section-title);font-size:21px;margin:4px 0}
+.gh-actions {flex-wrap:wrap}
+.gh nav button {transition:none}
+@media(max-width:540px){
+  .gh nav:has(button:nth-child(3)) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .gh nav button {min-width:0;padding:10px 6px}
+  .gh nav button:nth-child(3):last-child {grid-column:1/-1}
+  .gh-head {flex-wrap:wrap}
+}
+.gh-request {color:var(--accent)}
+.gh-body>small:last-of-type {margin-bottom:10px}
+.gh-body .gh-actions {margin-top:8px}
+.gh-card h2 {overflow-wrap:anywhere}
+.gh :is(button,a),.gh-sheet .gh-actions button,.gh-toolbar :is(a,button) {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:24px;
+  padding:9px 16px;background:#fff9;color:var(--accent);font-weight:650;text-decoration:none;
+  font-size:14px;border:1px solid #e0d2ef;cursor:pointer
+}
+.gh :is(button,a):hover,.gh-sheet .gh-actions button:hover {border-color:var(--accent)}
+.gh .gh-primary,.gh [aria-pressed=true],.gh-sheet .gh-actions [aria-pressed=true] {background:var(--primary);color:white;border-color:transparent}
+.gh button:disabled {opacity:.54;cursor:wait}
+.gh :is(button,a) svg,.gh-toolbar svg {width:17px;height:17px}
+.gh-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:22px;margin-top:24px}
+.gh-card,.gh-form,.gh-sheet {background:#fff;border:1px solid var(--line);border-radius:24px;overflow:hidden;box-shadow:var(--panel-shadow)}
+.gh-card {display:flex;flex-direction:column}
+.gh-cover {height:166px;background:linear-gradient(125deg,#65488e,#bc83bd);display:grid;place-items:center;position:relative;color:#fff}
+.gh-cover img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.gh-cover span {position:absolute;z-index:1;top:14px;left:14px;padding:3px 11px;background:#302042bf;border-radius:14px;font-size:12px}
+.gh-winter .gh-cover {background:url(/games/encore/village.webp) center 65%/cover}
+.gh-winter .gh-cover:after {content:"";width:125px;height:125px;background:url(/games/encore/ornaments.webp) 98% 98% / 311% 311%;filter:drop-shadow(0 6px 9px #26144577)}
+@media(min-width:760px){
+  .gh-grid>.gh-card:only-child {grid-column:1/-1;display:grid;grid-template-columns:1.15fr 1fr}
+  .gh-card:only-child .gh-cover {height:100%;min-height:320px}
+  .gh-card:only-child .gh-cover:after {width:215px;height:215px}
+  .gh-card:only-child .gh-body {padding:clamp(24px,4vw,56px);justify-content:center}
+  .gh-card:only-child .gh-body h2 {font-size:clamp(24px,2.5vw,32px)}
+  .gh-card:only-child .gh-body p {flex:0 0 auto;margin:12px 0 26px;font-size:16px}
+}
+.gh-body {display:flex;flex-direction:column;padding:18px 21px 22px;flex:1;overflow-wrap:anywhere}
+.gh-author {display:flex;align-items:center;gap:5px;color:var(--accent);margin:2px 0 10px}
+.gh-author svg {flex:none}
+.gh-body p {flex:1;white-space:pre-line;margin:0 0 18px;font-size:14px;color:var(--muted)}
+.gh-form,.gh-sheet {position:relative;padding:24px;margin:20px 0}
+.gh-form {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;max-width:680px;scroll-margin-top:88px}
+.gh-art {display:flex;align-items:center;gap:16px;padding:14px;border-radius:16px;background:var(--paper)}
+.gh-thumbnail {width:144px;flex:none;aspect-ratio:16/9;background:linear-gradient(125deg,#65488e,#bc83bd);color:white;display:grid;place-items:center;overflow:hidden;border-radius:12px}
+.gh-thumbnail img {width:100%;height:100%;object-fit:cover;min-height:0}
+.gh-art small {display:block;margin-top:8px;color:var(--muted)}
+.gh-form label {font-size:14px;font-weight:600}
+.gh-form label :is(input[type=text],input[name=title],textarea) {display:block;margin-top:5px;font-weight:400}
+@media(max-width:540px){
+  .gh-art {flex-direction:column;align-items:stretch;gap:10px}
+  .gh-thumbnail {width:100%}
+}
+.gh-form :is(input:not([type=checkbox],[type=file]),textarea) {width:100%;padding:10px;border:1px solid var(--field);border-radius:10px;background:var(--paper)}
+.gh-form pre {white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);padding:12px}
+.gh-form summary {cursor:pointer;color:var(--accent)}
+.gh-close {position:absolute;right:14px;top:14px;z-index:1}
+.gh-player {background:#211836;color:white;position:relative;width:100%;min-height:100svh}
+.gh-toolbar {height:48px;padding:0 12px;gap:6px}
+.gh-toolbar :is(a,button) {color:white;background:#ffffff15;border:0;white-space:nowrap;padding:7px 10px}
+.gh-toolbar strong {flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
+.gh-player iframe {display:block;border:0;width:100%;height:100svh;background:white}
+.gh-stage {position:relative}
+.gh-stage[aria-busy=true] iframe {visibility:hidden}
+.gh-stage>span {position:absolute;inset:35% 0 auto;text-align:center}
+.gh-player:fullscreen iframe {height:calc(100dvh - 48px)}
+.gh-local {width:100%;max-width:none;height:100dvh;max-height:none;padding:0;margin:0;border:0}
+body:has(.gh-local[open]) {overflow:hidden}
+.gh-local .gh-player {display:flex;flex-direction:column;height:100%;min-height:0}
+.gh-local .gh-toolbar {flex:none}
+.gh-local .gh-toolbar button {color:white;background:#ffffff15;border:0;padding:7px 10px}
+.gh-local .gh-stage {flex:1;min-height:0}
+.gh-local .gh-stage iframe {height:100%}
+.gh-local p {margin:0;padding:10px 16px;overflow-wrap:anywhere}
+.gh-local [role=alert] {background:#59333d;color:#fff0ce}
+.gh-overlay {position:fixed;inset:0;background:#16102fa6;display:grid;place-items:center;z-index:50;color:var(--ink)}
+.gh-sheet {width:min(92vw,460px);max-height:92dvh;overflow:auto}
+.gh-sheet ol {padding-left:28px}
+.gh-sheet .gh-close {background:none;border:none;cursor:pointer;color:inherit}
+@media(max-width:520px){.gh-head h1{font-size:25px}.gh-head .gh-primary{padding:9px 12px}.gh-form{padding:18px}}

@@ -1,3 +1,4 @@
+import secrets
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -23,6 +24,8 @@ class Payload(BaseModel):
 
 
 NewPassword = Annotated[SecretStr, Field(min_length=8, max_length=64)]
+# 兼容旧账号已设置的 65 至 128 位密码。
+CurrentPassword = Annotated[SecretStr, Field(min_length=8, max_length=128)]
 
 
 class Credentials(Payload):
@@ -32,8 +35,12 @@ class Credentials(Payload):
 
 class LoginData(Payload):
     username: str = Field(min_length=3, max_length=254)
-    # 兼容旧账号已设置的 65 至 128 位密码。
-    password: SecretStr = Field(min_length=8, max_length=128)
+    password: CurrentPassword
+
+
+class PasswordChange(Payload):
+    current_password: CurrentPassword
+    new_password: NewPassword
 
 
 class EmailInput(Payload):
@@ -65,8 +72,15 @@ class VerifiedPassword(EmailInput):
         return value
 
 
+SongId = Annotated[str, Field(pattern=r"^[a-z0-9_-]{1,64}$")]
+
+
+def new_song_id() -> str:
+    return "song-" + secrets.token_hex(12)
+
+
 class SongIn(Payload):
-    id: str = Field(pattern=r"^[a-z0-9_-]{1,64}$")
+    id: SongId
     title: Title
     artist: Title
     language: Label
@@ -84,6 +98,15 @@ class SongWrite(SongIn):
     upload: str | None = Field(default=None, max_length=6990508)
 
 
+class SongCreate(SongWrite):
+    id: SongId = Field(default_factory=new_song_id)
+
+
+class SongMove(Payload):
+    target_id: SongId
+    pinned: bool = Field(strict=True)
+
+
 class SongStatus(Payload):
     pinned: bool | None = Field(default=None, strict=True)
     published: bool | None = Field(default=None, strict=True)
@@ -93,9 +116,38 @@ class RoleChange(Payload):
     admin: bool = Field(strict=True)
 
 
+class DisplayName(Payload):
+    nickname: Label
+
+    @field_validator("nickname")
+    @classmethod
+    def visible_name(cls, name: str) -> str:
+        if not name.isprintable():
+            raise ValueError("昵称不能包含控制字符")
+        return name
+
+
+class ProfileChange(DisplayName):
+    # 省略时保留当前头像，null 恢复默认头像。
+    avatar: str | None = Field(default=None, max_length=6990508)
+
+
+class ManagedProfile(DisplayName):
+    reset_avatar: bool = Field(default=False, strict=True)
+
+
+class AccountStatus(Payload):
+    disabled: bool = Field(strict=True)
+
+
 class SongOut(SongIn):
     demo: bool
     cover_hash: str | None
+
+
+class SongEdit(SongWrite):
+    # 旧页面没有快照，交由接口返回可读的冲突提示。
+    original: SongOut | None = None
 
 
 class Catalog(BaseModel):
@@ -104,6 +156,7 @@ class Catalog(BaseModel):
 
 class Viewer(BaseModel):
     email: str | None = None
+    nickname: str | None = None
+    avatar_url: str | None = None
     username: str | None = None
     admin: bool = False
-    favorites: list[str] = Field(default_factory=list)

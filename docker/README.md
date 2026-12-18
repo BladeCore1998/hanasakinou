@@ -44,6 +44,36 @@ python deploy/smoke.py --attempts 30
 - 当前编排按单个 API 实例设计。扩展到多副本前，应单独安排迁移，避免多个实例同时修改数据库结构。
 - 默认 `MAINTENANCE=true`，切换为 `false` 后重新执行应用启动命令即可开放前台。首次部署不导入示例数据。需要首位管理员时运行 `docker compose -f docker/docker-compose.yml exec api python -m app.cli create-user editor --admin`。
 
+## 测试环境
+
+生产应用和公共服务继续使用 `docker/.env`。测试应用通过 `docker/.env.test` 连接同一组公共容器。**不要用测试配置启动或停止 `docker-compose.common.yml`。**
+
+| 项目 | 生产默认值 | 测试值 |
+| --- | --- | --- |
+| MySQL 数据库 | `hanasaki` | `hanasaki_test`，专用账号 `hana_test` |
+| Redis 逻辑库 | 0 | 1 |
+| RustFS 私有桶 | `hanasaki` | `hanasaki-test` |
+| Compose 应用项目 | `hanasakinou-app` | `hanasakinou-test`，使用独立的游戏文件卷 |
+| 宿主机前端 / API 端口 | 3000 / 8000 | 3001 / 8001 |
+
+仅在还没有测试配置时，从仓库根目录运行 `python docker/test_env.py prepare`。它从 `docker/.env` 复制应用配置，若存在 `backend/.env`，也会生成供本机运行的 `backend/.env.test`。两份文件共用新生成的 MySQL 测试密码。已有文件不会被覆盖。**SMTP 与生产相同，测试操作会实际发信。** 如需读写 RustFS，请另配仅能访问测试桶的应用密钥。
+
+将生成的 `docker/.env.test` 安全地放到部署机的同一路径。文件含密码，已由 Git 忽略。确认公共容器已启动、测试库名和桶名未被其他业务占用后，在部署机仓库根目录执行以下命令。第一条在现有容器内检查 Redis 1 库、创建 MySQL 测试库和账号、创建私有桶。第二条仅启动测试应用并迁移测试库，不复制生产数据。
+
+```powershell
+python docker/test_env.py init
+docker compose --env-file docker/.env.test -f docker/docker-compose.yml up -d --wait
+```
+
+测试站点使用单独的反向代理域名，将 `/api/v1/` 转发到 `127.0.0.1:8001`，其他页面转发到 `127.0.0.1:3001`。只停止测试应用时执行 `docker compose --env-file docker/.env.test -f docker/docker-compose.yml down`。
+
+直接在本机运行后端时，先完成上述公共容器初始化，再在 `backend` 目录执行以下命令。本机沿用前端开发服务器默认转发的 8000 端口。
+
+```powershell
+uv run --env-file .env.test alembic upgrade head
+uv run --env-file .env.test uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
 ## 公共服务配置
 
 两个 Compose 项目共用 `docker/.env`。容器内部端口调整后，服务监听、健康检查和应用连接会同步更新。修改内部端口后按首次启动顺序重新执行两条 `up` 命令。
@@ -61,6 +91,10 @@ python deploy/smoke.py --attempts 30
 Compose 按项目名 `hanasakinou` 管理三个命名卷，沿用原有卷名。更换桶名会初始化新桶，已有对象需单独迁移。
 
 直接运行后端时按 [backend/.env.example](../backend/.env.example) 配置 `backend/.env`，使用从本机可达的 MySQL 8。API 和 Alembic 共用 `MYSQL_*` 连接参数，`MYSQL_PASSWORD` 必填。
+
+## 小游戏资源
+
+发布前在 `.env` 设置独立注册域下的 `GAME_DOMAIN`，配置通配 DNS、HTTPS 和 [Nginx 游戏虚拟主机](../deploy/nginx.conf.example)。API 使用命名卷 `game-files` 保存投稿，备份 MySQL 时同时保存该卷。[接入与部署说明](../docs/小游戏接入与部署.md)列出本地预览、清理与构建步骤。
 
 ## 外部访问
 

@@ -76,7 +76,7 @@ export default function Transfer({username,close,saved}: Props) {
           event.target.value="";
         }}/>
       </label>
-      <p className="hint">使用 UTF-8 编码，每次最多 1 MB、1000 首。歌曲编号、标题、歌手、语言必填。排序默认为 100，置顶填“是”或“否”，备用插画填 1 至 4。状态留空会存为草稿。</p>
+      <p className="hint">使用 UTF-8 编码，每次最多 1 MB、1000 首。标题、歌手、语言必填。歌曲编号留空会自动生成并新增歌曲，更新时请保留原编号。排序默认为 100，置顶填“是”或“否”，备用插画填 1 至 4。状态留空会存为草稿。</p>
       {busy && <p role="status">正在处理…</p>}
       {error && <p role="alert">{error}</p>}
       {preview && <div className="import-preview">

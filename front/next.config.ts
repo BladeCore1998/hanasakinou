@@ -5,8 +5,12 @@ const config: NextConfig = {
   distDir: isolated ? ".next-e2e" : ".next",
   devIndicators: false,
   poweredByHeader: false,
+  experimental: {proxyClientMaxBodySize: 51_000_000, proxyTimeout: 60_000},
   async redirects() {
-    return [{ source: "/schedule", destination: "/", permanent: false }];
+    return [
+      { source: "/schedule", destination: "/", permanent: false },
+      { source: "/favorites", destination: "/songs", permanent: false },
+    ];
   },
   async rewrites() {
     // 本机预览使用同源路径，容器部署由 Nginx 接管。

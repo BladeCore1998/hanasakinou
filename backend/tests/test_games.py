@@ -1,0 +1,327 @@
+from alembic import command
+from tests.test_api import sign_in
+from tests.test_profiles import picture
+
+GAMES = "/api/v1/games"
+VERSIONS = GAMES + "/versions"
+FILE = {"path": "index.html", "size": 4}
+
+
+def test_game_schema_matches_models(database):
+    command.upgrade(database, "head")
+    command.check(database)
+    command.downgrade(database, "0005")
+    command.upgrade(database, "head")
+
+
+def test_catalog_and_limits(client):
+    assert client.get(GAMES).json()[0]["id"] == "encore"
+    assert client.post(VERSIONS, json={"title":"A", "files":[FILE]}).status_code == 401
+    sign_in(client)
+    def create(*sizes):
+        return client.post(VERSIONS, json={"title":"A", "files":[
+            {"path": f"{i}.js" if i else "index.html", "size":size} for i, size in enumerate(sizes)
+        ]})
+    assert create(50_000_000, 50_000_000).status_code == 201
+    assert create(50_000_001).status_code == 422
+    assert create(50_000_000, 50_000_000, 1).status_code == 422
+    for name in ("../test.js", "index.HTML", "/test.js", "x.zip", "hana-sdk.js"):
+        assert client.post(VERSIONS, json={"title":"A","files":[FILE,dict(FILE,path=name)]}).status_code == 422
+
+
+def test_cover_and_public_author_follow_publication(client, tmp_path):
+    client.app.state.settings.game_storage = str(tmp_path)
+    sign_in(client)
+    client.patch("/api/v1/me", json={"nickname": "花灯作者"})
+    data = {"title": "花灯", "files": [FILE], "cover": picture()}
+    assert client.post(VERSIONS, json=dict(data, cover="bad")).status_code == 422
+    version = client.post(VERSIONS, json=data).json()
+    base = f"{VERSIONS}/{version['version']}"
+    client.put(base + "/files/0", content=b"test")
+    client.post(base + "/author?action=finish")
+    mine, = client.get(VERSIONS).json()
+    assert mine["author_nickname"] == "花灯作者"
+    url = mine["cover_url"]
+    cover = client.get(url)
+    assert cover.headers["content-type"] == "image/webp"
+    client.post(base + "/author?action=submit")
+    client.patch("/api/v1/me", json={"nickname": "花灯新名"})
+    client.post("/api/v1/logout")
+    assert client.get(url).status_code == 404
+    sign_in(client, "mod", admin=True)
+    pending = client.get(VERSIONS + "?review=true").json()[0]
+    assert pending["author_nickname"] == "花灯新名"
+    assert client.get(pending["cover_url"]).content == cover.content
+    client.post(base + "/review", json={"action": "publish"})
+    client.post("/api/v1/logout")
+    public = client.get(GAMES).json()[1]
+    assert public["author_nickname"] == "花灯新名" and "reader" not in str(public)
+    assert client.get(public["cover_url"]).content == cover.content
+
+
+def test_edit_details_requires_fresh_review_and_reuses_files(client, tmp_path):
+    client.app.state.settings.game_storage = str(tmp_path)
+    sign_in(client, "creator", admin=True)
+    original = client.post(VERSIONS, json={"title": "草稿", "files": [FILE]}).json()
+    base = f"{VERSIONS}/{original['version']}"
+    client.put(base + "/files/0", content=b"play")
+    client.post(base + "/author?action=finish")
+    first = {"title": "初版", "description": "玩法", "cover": picture()}
+    draft = client.post(base + "/details", json=first).json()
+    assert draft["state"] == "draft" and draft["version"] == original["version"]
+    client.post(base + "/author?action=submit")
+    edit = {"title": "改名", "description": "新说明"}
+    assert client.post(base + "/details", json=edit).status_code == 409
+    live = client.post(base + "/review", json={"action": "publish"}).json()
+    old_link = client.get(base + "/launch").json()["url"]
+    assert client.post(base + "/details", json=dict(edit, title=" ")).status_code == 422
+    pending = client.post(base + "/details", json=edit).json()
+    assert pending["state"] == "pending" and pending["id"] == live["id"]
+    assert not pending["live"] and pending["version"] != live["version"]
+    assert client.get(pending["cover_url"]).content == client.get(live["cover_url"]).content
+    assert client.get(GAMES).json()[1] == live
+    update = f"{VERSIONS}/{pending['version']}"
+    assert client.put(update + "/files/0", content=b"oops").status_code == 403
+    assert client.get(client.get(update + "/launch").json()["url"]).content == b"play"
+    client.post(update + "/review", json={"action": "reject", "reason": "请改说明"})
+    assert client.get(GAMES).json()[1] == live
+    revised = client.post(update + "/details", json=dict(edit, description="点击开始", cover=None)).json()
+    assert revised["state"] == "pending" and not revised["reason"]
+    new = f"{VERSIONS}/{revised['version']}"
+    client.post(new + "/review", json={"action": "publish"})
+    public = client.get(GAMES).json()[1]
+    assert public["title"] == "改名" and public["description"] == "点击开始"
+    assert public["cover_url"] is None
+    assert client.get(old_link).status_code == 404
+    assert client.get(client.get(new + "/launch").json()["url"]).content == b"play"
+    client.post("/api/v1/logout")
+    sign_in(client, "other")
+    assert client.post(new + "/details", json=first).status_code == 403
+    assert client.get(live["cover_url"]).status_code == 404
+
+
+def test_new_build_can_keep_only_its_own_games_cover(client, tmp_path):
+    client.app.state.settings.game_storage = str(tmp_path)
+    sign_in(client)
+    data = {"title": "游戏", "files": [FILE]}
+    original = client.post(VERSIONS, json=dict(data, cover=picture())).json()
+    base = f"{VERSIONS}/{original['version']}"
+    client.put(base + "/files/0", content=b"test")
+    client.post(base + "/author?action=finish")
+    newer = dict(data, game_id=original["id"], previous_version=original["version"])
+    assert client.post(VERSIONS, json=newer).json()["cover_url"]
+    assert client.post(VERSIONS, json=dict(newer, cover=None)).json()["cover_url"] is None
+    other = client.post(VERSIONS, json=data).json()
+    assert client.post(VERSIONS, json=dict(newer, game_id=other["id"])).status_code == 403
+
+
+def test_local_preview_isolated_from_hosted_versions(client):
+    endpoint = GAMES + "/local-preview"
+    assert client.get(endpoint).status_code == 401
+    sign_in(client)
+    origin = client.get(endpoint).json()["origin"]
+    assert origin != client.get(endpoint).json()["origin"]
+    assert client.get(VERSIONS).json() == []
+    for path in ("/play/setup.html", "/play/preview-worker.js"):
+        assert client.get(path).status_code == 404
+        assert client.get("http://encore-v1.localhost:8000" + path).status_code == 404
+        response = client.get(origin + path)
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+    assert client.get(origin + "/play/local/index.html").status_code == 404
+
+
+def test_release_sdk_and_withdrawal(client, tmp_path):
+    client.app.state.settings.game_storage = str(tmp_path)
+    sign_in(client)
+    data = {"title":"A", "files":[FILE]}
+    draft = client.post(VERSIONS, json=data).json()
+    gid, vid = draft["id"], draft["version"]
+    base = VERSIONS + "/" + vid
+    target = base + "/files/0"
+    assert client.post(base + "/author?action=finish").status_code == 409
+    assert client.put(target, content=b"large").status_code == 413
+    assert client.put(target, content=b"test").status_code == 200
+    assert client.put(target, content=b"xxxx").status_code == 409
+    assert client.post(base + "/author?action=finish").status_code == 200
+    assert client.put(target, content=b"xxxx").status_code == 403
+    preview = client.get(base + "/launch").json()["url"]
+    assert client.get(preview).text == "test"
+    assert client.get("/play/live/index.html").status_code == 404
+    assert client.post(base + "/author?action=submit").status_code == 200
+    def review(action):
+        return client.post(base + "/review", json={"action":action})
+    assert review("publish").status_code == 403
+    client.post("/api/v1/logout")
+    assert client.get(base + "/launch").status_code == 404
+    sign_in(client, "mod", admin=True)
+    assert client.post(VERSIONS, json=dict(data,game_id=gid)).status_code == 403
+    assert review("publish").json()["live"]
+    assert client.get(preview).status_code == 404
+    public = client.get(base + "/launch").json()["url"]
+    result = client.get(public)
+    assert result.content == b"test" and "sandbox" in result.headers["Content-Security-Policy"]
+    assert "HanaGame" in client.get(public.replace("index.html", "hana-sdk.js")).text
+    def score(value, kind="score", game=gid):
+        return client.post(f"{GAMES}/{game}/scores", json={"version":vid,"kind":kind,"value":value})
+    assert score(20).json()["best"] == 20
+    assert score(10).json()["best"] == 20
+    assert score(20,"speed").json()["best"] == 20
+    assert score(10,"speed").json()["best"] == 10
+    assert score(99,game="encore").status_code == 403
+    ranks = client.get(f"{GAMES}/{gid}/rankings").json()
+    assert ranks["mine"]["value"] == 20 and "mod" not in str(ranks)
+    assert review("hide").status_code == 200
+    assert score(30).status_code == 403
+    assert client.get(public).status_code == 404
+    assert len(client.get(GAMES).json()) == 1
+
+
+def test_cleanup_keeps_complete_versions(client, tmp_path):
+    from sqlalchemy.orm import Session
+    from app.models import GameVersion
+    from app.services.game_files import discard_incomplete
+
+    client.app.state.settings.game_storage = str(tmp_path)
+    sign_in(client)
+    def create():
+        return client.post(VERSIONS, json={"title":"A", "files":[FILE]}).json()["version"]
+    old, draft = create(), create()
+    for vid in (old, draft):
+        assert client.put(f"{VERSIONS}/{vid}/files/0", content=b"test").status_code == 200
+    assert client.post(f"{VERSIONS}/{draft}/author?action=finish").status_code == 200
+    with Session(client.app.state.engine) as db:
+        for vid in (old, draft):
+            db.get(GameVersion, vid).created = 1
+        db.commit()
+        discard_incomplete(db, tmp_path)
+        assert db.get(GameVersion, old) is None and not (tmp_path / old).exists()
+        assert db.get(GameVersion, draft).state == "draft"
+        assert (tmp_path / draft / "0").read_bytes() == b"test"
+
+
+def test_resume_cancel_and_no_daily_limit(client, tmp_path):
+    import hashlib
+    from sqlalchemy.orm import Session
+    from app.models import Game
+
+    client.app.state.settings.game_storage = str(tmp_path)
+    sign_in(client)
+    data = {"title": "断点", "files": [dict(FILE, sha256=hashlib.sha256(b"test").hexdigest())]}
+    for _ in range(11):
+        result = client.post(VERSIONS, json=data)
+        assert result.status_code == 201
+    game = result.json()
+    vid = game["version"]
+    base = f"{VERSIONS}/{vid}"
+    target = base + "/files/0"
+    assert len(client.get(VERSIONS).json()) == 11
+    assert client.put(target + "?offset=0", content=b"te").status_code == 200
+    assert client.get(base + "/progress").json()[0]["offset"] == 2
+    assert client.put(target + "?offset=0", content=b"ab").status_code == 409
+    assert client.put(target + "?offset=2", content=b"st").status_code == 200
+    assert client.get(base + "/progress").json()[0]["complete"]
+    assert (tmp_path / vid / "0").read_bytes() == b"test"
+    assert client.put(target + "?offset=4", content=b"a").status_code == 413
+    client.post("/api/v1/logout")
+    sign_in(client, "someone")
+    assert client.delete(base + "?state=uploading").status_code == 403
+    assert client.get(base + "/progress").status_code == 403
+    fresh = client.post(VERSIONS, json=data).json()
+    other = VERSIONS + "/" + fresh["version"]
+    assert client.put(other + "/files/0?offset=0", content=b"oops").status_code == 422
+    assert client.put(other + "/files/0?offset=0", content=b"te").status_code == 200
+    assert client.delete(other + "?state=uploading").status_code == 200
+    assert client.put(other + "/files/0?offset=2", content=b"st").status_code == 404
+    assert not (tmp_path / fresh["version"]).exists()
+    with Session(client.app.state.engine) as db:
+        assert db.get(Game, fresh["id"]) is None
+
+
+def test_review_mail_and_permanent_link(client, tmp_path, monkeypatch):
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+    from app.models import Account
+    from app.services import mail
+
+    client.app.state.settings.game_storage = str(tmp_path)
+    sign_in(client, "author", admin=True)
+    with Session(client.app.state.engine) as db:
+        db.scalar(select(Account).where(Account.username == "author")).email = "author@example.com"
+        db.commit()
+    sent = []
+    monkeypatch.setattr(mail, "_send", lambda settings, msg: sent.append(msg))
+    first = client.post(VERSIONS, json={"title": "原名", "files": [FILE]}).json()
+    public = GAMES + "/" + first["id"] + "/launch"
+    base = VERSIONS + "/" + first["version"]
+    client.put(base + "/files/0", content=b"test")
+    client.post(base + "/author?action=finish")
+    assert client.delete(base + "?state=uploading").status_code == 409
+    client.post(base + "/author?action=submit")
+    assert client.delete(base + "?state=draft").status_code == 409
+    assert client.post(base + "/author?action=withdraw").json()["state"] == "draft"
+    assert client.post(base + "/review", json={"action": "publish"}).status_code == 409
+    assert client.get(public).status_code == 404
+    client.post(base + "/author?action=submit")
+    client.post(base + "/review", json={"action": "publish"})
+    assert client.get(public).json()["game"]["title"] == "原名"
+    assert len(sent) == 1 and "审核通过" in sent[0]["Subject"]
+    assert "原名" in sent[0].get_body(("plain",)).get_content()
+    vid = client.post(base + "/details", json={"title": "仅改名"}).json()["version"]
+    new = VERSIONS + "/" + vid
+    client.post(new + "/author?action=withdraw")
+    assert client.delete(new + "?state=draft").status_code == 200
+    assert client.get(client.get(public).json()["url"]).content == b"test"
+    vid = client.post(base + "/details", json={"title": "新名"}).json()["version"]
+    new = VERSIONS + "/" + vid
+    client.post(new + "/review", json={"action": "publish"})
+    assert client.get(public).json()["game"]["title"] == "新名"
+    assert client.get(base + "/launch?latest=true").json()["game"]["title"] == "新名"
+    assert client.post(base + "/author?action=request_hide").status_code == 409
+    request = new + "/author?action=request_hide"
+    assert client.post(request, json={"reason": "作者说明"}).status_code == 200
+    assert "作者说明" not in client.get(GAMES).text + client.get(public).text
+    assert client.get(VERSIONS + "?review=true").json()[0]["hide_request"] == "作者说明"
+    assert client.post(new + "/author?action=cancel_hide").status_code == 200
+    assert client.post(new + "/review", json={"action": "approve_hide"}).status_code == 409
+    assert client.get(public).status_code == 200
+    assert client.post(request).status_code == 200
+    assert client.post(new + "/review", json={"action": "deny_hide", "reason": "继续展示"}).status_code == 200
+    assert client.get(public).status_code == 200
+    assert client.post(request).status_code == 200
+    assert client.post(new + "/review", json={"action": "approve_hide"}).status_code == 200
+    assert client.get(public).status_code == 404
+    assert len(sent) == 4 and all(m["To"] == "author@example.com" for m in sent)
+    assert "继续展示" in sent[2].get_body(("plain",)).get_content()
+    assert "下架申请已通过" in sent[3]["Subject"]
+    assert client.get(GAMES + "/notices").status_code == 404
+    assert client.post(GAMES + "/notices/read?through=1").status_code == 404
+
+
+def test_review_without_address_and_failed_delivery(client, tmp_path, monkeypatch, caplog):
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+    from app.models import Account
+    from app.services import mail
+
+    client.app.state.settings.game_storage = str(tmp_path)
+    sign_in(client, "legacy", admin=True)
+    sent = []
+    send_review = mail.send_review
+    monkeypatch.setattr(mail, "send_review", lambda *args: sent.append(args))
+    item = client.post(VERSIONS, json={"title": "旧账号", "files": [FILE]}).json()
+    base = VERSIONS + "/" + item["version"]
+    client.put(base + "/files/0", content=b"test")
+    client.post(base + "/author?action=finish")
+    client.post(base + "/author?action=submit")
+    assert client.post(base + "/review", json={"action":"publish"}).status_code == 200
+    assert sent == []
+    with Session(client.app.state.engine) as db:
+        db.scalar(select(Account).where(Account.username == "legacy")).email = "legacy@example.com"
+        db.commit()
+    monkeypatch.setattr(mail, "send_review", send_review)
+    client.app.state.settings.smtp_host = ""
+    assert client.post(base + "/review", json={"action":"hide"}).status_code == 200
+    assert client.get(GAMES + "/" + item["id"] + "/launch").status_code == 404
+    assert "game_review_mail_failed" in caplog.text
+    assert "legacy@example.com" not in caplog.text

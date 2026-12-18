@@ -1,13 +1,11 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { useState } from "react";
-import { BookOpen, Gamepad2, Trophy, X } from "lucide-react";
-import { Account } from "@/components/account";
-import { startEncore, useRanking, useViewer } from "@/services/api";
+import Stage from "./stage";
+import { useRef, useState } from "react";
+import { BookOpen, Gamepad2, Trophy } from "lucide-react";
+import { startEncore, useRanking, useViewer, login } from "./sdk";
 import { Collection, GUEST, localNumber, Orb, Ranks, type Round } from "./panels";
 
-const Stage = dynamic(() => import("./stage"), { ssr: false, loading: () => <p role="status">正在布置舞台…</p> });
 
 function practice(username: string): Round {
   const sequence = [1,1,...Array.from({length:1024},()=>[1,1,2,2,3][Math.floor(Math.random()*5)])];
@@ -15,10 +13,11 @@ function practice(username: string): Round {
 }
 
 export function Arcade() {
-  const { data } = useViewer();
+  const { data, error } = useViewer();
   // Keep a trial local even if a session is restored in another tab.
   const [trial, setTrial] = useState<Round | null>(null);
   const tryGame = () => setTrial(practice(GUEST));
+  if (!data && !error) return <section className="encore"><p role="status">正在布置舞台…</p></section>;
   if (trial) return <section className="encore">
     <Stage key={trial.id} round={trial} owner={GUEST} restart={tryGame}
       leave={()=>setTrial(null)} busy={false} notice="" />
@@ -32,7 +31,11 @@ function Lobby({username,tryGame}:{username?: string | null; tryGame: () => void
   const [round, setRound] = useState<Round | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const [panel, setPanel] = useState<"login"|"ranks"|"album"|null>(null);
+  const nickname = useRef<HTMLInputElement>(null);
+  function challenge() {
+    if (nickname.current?.reportValidity()) void play(nickname.current.value);
+  }
+  const [panel, setPanel] = useState<"ranks"|"album"|null>(null);
 
 
   async function play(name?: string) {
@@ -66,7 +69,6 @@ function Lobby({username,tryGame}:{username?: string | null; tryGame: () => void
   }
 
   const close = () => setPanel(null);
-  const showLogin = panel === "login" && !username;
   return <section className="encore">
     {round && username && (!round.player || username === round.player) ?
       <Stage round={round} key={round.id} owner={username} busy={busy} notice={notice}
@@ -74,10 +76,6 @@ function Lobby({username,tryGame}:{username?: string | null; tryGame: () => void
         leave={()=>{ setRound(null); setNotice(""); close(); }}/> :
       panel === "ranks" ? <Ranks close={close}/> :
       panel === "album" ? <Collection close={close}/> :
-      showLogin ? <div className="enc-panel">
-        <button className="enc-close" aria-label="返回大厅" onClick={close}><X/></button>
-        <h2>登录挑战</h2><Account expanded/>
-      </div> :
       <div className="enc-home">
         <div className="enc-logo">
           <p>✦　CHRISTMAS ENCORE　✦</p>
@@ -88,19 +86,17 @@ function Lobby({username,tryGame}:{username?: string | null; tryGame: () => void
         </div>
         <div className="enc-panel">
           <p>拖一拖，松手落下。两只一样的浓浓碰在一起就会长大！</p>
-          {username ? <form key={username} onSubmit={e=>{
-            e.preventDefault();
-            void play(String(new FormData(e.currentTarget).get("nickname")));
-          }}>
-            <label>上榜昵称 <input name="nickname" maxLength={12} pattern="[一-鿿a-zA-Z0-9_]{1,12}"
+          {username ? <div key={username}>
+            <label>上榜昵称 <input ref={nickname} onKeyDown={e=>{if(e.key==="Enter" && !e.nativeEvent.isComposing) challenge();}}
+              name="nickname" maxLength={12} pattern="[一-鿿a-zA-Z0-9_]{1,12}"
               title="1 至 12 位汉字、字母、数字或下划线" placeholder="留空自动取名" defaultValue={ranks?.nickname ?? ""}
               /></label>
             <small>挑战成绩自动上榜 · 对外仅展示昵称、徽章和成绩</small>
-            <button className="enc-btn primary" disabled={busy}><Trophy size={19}/>{busy ? "正在开局…" : "开始游戏 · 挑战榜"}</button>
-          </form> : <>
+            <button className="enc-btn primary" disabled={busy} onClick={challenge}><Trophy size={19}/>{busy ? "正在开局…" : "开始游戏 · 挑战榜"}</button>
+          </div> : <>
             <button className="enc-btn primary" onClick={tryGame}><Gamepad2 size={20}/>免登录试玩</button>
             <small>试玩成绩仅保存在本机，不计入排行榜</small>
-            <button className="enc-btn" onClick={()=>setPanel("login")}><Trophy size={19}/>登录挑战</button>
+            <button className="enc-btn" onClick={()=>void login()}><Trophy size={19}/>登录挑战</button>
           </>}
           {username && <button className="enc-btn" disabled={busy} onClick={playPractice}>
             <Gamepad2 size={20}/>自由练习</button>}

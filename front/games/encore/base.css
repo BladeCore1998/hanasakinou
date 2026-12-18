@@ -1,0 +1,6 @@
+* {box-sizing:border-box;margin:0;padding:0}
+body {--display:"Yuanti SC","Microsoft YaHei",sans-serif;font:16px/1.6 system-ui,sans-serif;background:#273676}
+button, input {font:inherit; color:inherit}
+button {border:none;background:none;cursor:pointer}
+svg {vertical-align:middle}
+#root .encore {min-height:100svh}

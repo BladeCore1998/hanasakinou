@@ -1,6 +1,6 @@
 .encore {
   --gold:#f5ca84; --grape:#533471;
-  --sky:url(/games/encore/village.webp);
+  --sky:url(./village.webp);
   position:relative; isolation:isolate; display:grid; place-items:center;
   min-height:calc(100svh - 80px); padding:22px 12px; color:var(--grape);
   background:#273676 var(--sky) center/cover; text-align:center;
@@ -26,7 +26,7 @@
 .enc-art {position:relative; height:clamp(138px,28svh,284px); margin:10px auto -16px; aspect-ratio:1.54; max-width:100%}
 .ornament {
   display:block; aspect-ratio:1; border-radius:50%;
-  background:url(/games/encore/ornaments.webp) 2% 2% / 311% 311%;
+  background:url(./ornaments.webp) 2% 2% / 311% 311%;
   box-shadow:0 0 0 1px #fff9, 0 3px 9px #36266230;
 }
 .tier-2 {background-position:50% 2%}
@@ -41,7 +41,7 @@
 .enc-art .tier-9 {width:58%;left:21%;bottom:10%}
 .enc-art .tier-2 {width:34%;left:0;bottom:3%;transform:rotate(-12deg)}
 .enc-art .tier-4 {width:35%;right:0;bottom:2%;transform:rotate(13deg)}
-.enc-cloud {position:absolute;background:url(/games/encore/cloud.webp) center/contain no-repeat;aspect-ratio:1.5;width:27%;top:0;right:1%;transform:rotate(8deg)}
+.enc-cloud {position:absolute;background:url(./cloud.webp) center/contain no-repeat;aspect-ratio:1.5;width:27%;top:0;right:1%;transform:rotate(8deg)}
 .enc-panel,.scorebar,.enc-btn,.enc-stage .enc-tools button {
   background:linear-gradient(165deg,#fffefa,#fff6ee 57%,#f1e5ff);
   border:2px solid var(--gold); color:var(--grape);

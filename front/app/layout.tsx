@@ -6,7 +6,7 @@ import "./song-list.css";
 
 export const metadata: Metadata = {
   title: { default: site.name + " · " + site.romanName, template: "%s · " + site.name },
-  description: site.name + "的个人主页，浏览和收藏歌曲、玩小游戏，或前往哔哩哔哩直播间。",
+  description: site.name + "的个人主页，浏览歌单、随机点歌、玩小游戏，或前往哔哩哔哩直播间。",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

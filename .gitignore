@@ -17,3 +17,5 @@ __pycache__/
 test-results/
 backend/*.db*
 backend/.local-preview/
+backend/.game-files/
+front/.encore/

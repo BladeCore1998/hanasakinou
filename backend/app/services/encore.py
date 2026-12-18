@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "encore/replay.mjs"
 if not SCRIPT.is_file():
     SCRIPT = ROOT.parent / "front/games/encore/replay.mjs"
-SLOTS = BoundedSemaphore(3)
+SLOTS = BoundedSemaphore(1)
 VERSION = 1
 # Every player sees the same order for this edition.
 SEQUENCE = [1, 1] + Random("encore-2026-v1").choices([1, 1, 2, 2, 3], k=1024)
@@ -61,7 +61,7 @@ def start(db: Session, account: Account, data: Start):
 
 
 def replay(data: Replay):
-    if not SLOTS.acquire(blocking=False):
+    if not SLOTS.acquire(timeout=1):
         raise HTTPException(503, "结算繁忙，请重试")
     try:
         payload = {"sequence": SEQUENCE, "moves": data.moves, "ticks": data.ticks}

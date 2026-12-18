@@ -16,7 +16,7 @@ def build_engine(settings: Settings) -> Engine:
         pool_timeout=2,
         pool_recycle=900,
         hide_parameters=True,
-        connect_args={"connect_timeout": 2, "read_timeout": 3, "write_timeout": 3},
+        connect_args={"connect_timeout": 60, "read_timeout": 60, "write_timeout": 60},
     )
 
 

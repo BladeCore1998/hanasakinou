@@ -15,6 +15,57 @@ SONGS = API + "/admin/songs"
 PUBLIC = API + "/catalog"
 
 
+def test_generated_song_ids(client):
+    sign_in(client, "owner", True)
+    song = {key: value for key, value in SONG.items() if key != "id"}
+    first = client.post(SONGS, json=song).json()["id"]
+    second = client.post(SONGS, json=song).json()["id"]
+    assert first != second
+    original = next(s for s in client.get(SONGS).json()["songs"] if s["id"] == first)
+    assert client.put(SONGS + "/" + first, json={
+        **song, "id": first, "title": "改名", "original": original,
+    }).is_success
+    assert any(s["id"] == first and s["title"] == "改名" for s in client.get(SONGS).json()["songs"])
+    for csv in ("标题,歌手,语言\n歌曲,歌手,中文", "歌曲编号,标题,歌手,语言\n,歌曲,歌手,中文"):
+        assert client.post(SONGS + "/import", json={
+            "content": csv, "preview": False,
+        }).json() == {"created": 1, "updated": 0, "published": 0}
+    ids = {s["id"] for s in client.get(SONGS).json()["songs"]}
+    assert first in ids and second in ids and len(ids) == 8
+
+
+def test_move_song(client):
+    url = SONGS + "/summer/move"
+    move = {"target_id": "sakura", "pinned": False}
+    assert client.post(url, json=move).status_code == 401
+    sign_in(client)
+    assert client.post(url, json=move).status_code == 403
+    sign_in(client, "owner", True)
+    assert client.post(url, json=move).is_success
+    rows = client.get(PUBLIC).json()["songs"]
+    assert [(s["id"], s["position"]) for s in rows] == [
+        ("summer", 1), ("sakura", 2), ("night", 3), ("sunset", 4),
+    ]
+    assert client.patch(SONGS + "/sakura", json={"pinned": True}).is_success
+    assert client.post(url, json=move).status_code == 409
+    assert client.post(url, json=move | {"target_id": "gone"}).status_code == 409
+    assert client.get(PUBLIC).json()["songs"] == [
+        rows[1] | {"pinned": True}, rows[0], *rows[2:],
+    ]
+
+    # 同一排序值的歌曲也能拖动，包含草稿且不超出排序上限。
+    for key in ("aaa", "bbb", "ccc"):
+        assert client.post(SONGS, json=SONG | {
+            "id": key, "position": 999999, "published": key != "bbb",
+        }).is_success
+    assert client.post(SONGS + "/aaa/move", json=move | {"target_id": "ccc"}).is_success
+    tail = client.get(SONGS).json()["songs"][-3:]
+    assert [(s["id"], s["position"]) for s in tail] == [
+        ("bbb", 999997), ("ccc", 999998), ("aaa", 999999),
+    ]
+    assert [s["id"] for s in client.get(PUBLIC).json()["songs"][-2:]] == ["ccc", "aaa"]
+
+
 def test_existing_songs_stay_public(database):
     command.upgrade(database, "0004")
     engine = build_engine(Settings())
@@ -49,18 +100,15 @@ def test_publishing(client):
     cover = API + "/songs/new-song/cover/" + entry["cover_hash"]
     assert Image.open(BytesIO(client.get(cover).content)).size == (640, 539)
     assert "new-song" not in client.get(PUBLIC).text
-    favorite = API + "/favorites/new-song"
-    assert client.put(favorite).status_code == 404
     url = SONGS + "/new-song"
     assert client.patch(url, json={"published": True}).is_success
     assert client.get(PUBLIC).json()["songs"][0] == entry | {"published": True}
-    assert client.put(favorite).is_success
     assert client.patch(url, json={"published": False}).is_success
-    assert client.get(API + "/me").json()["favorites"] == []
+    assert "new-song" not in client.get(PUBLIC).text
     assert client.patch(url, json={"published": True, "pinned": False}).is_success
-    assert client.get(API + "/me").json()["favorites"] == ["new-song"]
     assert client.get(PUBLIC).json()["songs"][-1]["id"] == "new-song"
-    assert client.put(url, json=SONG | {"position": 0}).is_success
+    original = client.get(SONGS).json()["songs"][-1]
+    assert client.put(url, json=SONG | {"position": 0, "original": original}).is_success
     assert client.get(PUBLIC).json()["songs"][0]["id"] == "new-song"
     assert client.get(cover).headers["content-type"] == "image/webp"
     assert client.patch(url, json={"published": False}).is_success

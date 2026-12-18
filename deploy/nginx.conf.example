@@ -1,6 +1,8 @@
 # 宿主机 Nginx 的 http 上下文。已有站点时将下方代理规则合并到对应 server。
 limit_req_zone $binary_remote_addr zone=hanasaki_login:10m rate=5r/m;
 limit_req_zone $binary_remote_addr zone=hanasaki_verify:10m rate=6r/m;
+limit_req_zone $binary_remote_addr zone=game_scores:10m rate=3r/s;
+limit_conn_zone $binary_remote_addr zone=game_uploads:10m;
 server {
     listen 80;
     server_name example.com;
@@ -9,9 +11,9 @@ server {
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_connect_timeout 2s;
-    proxy_read_timeout 8s;
-    proxy_send_timeout 8s;
+    proxy_connect_timeout 60s;
+    proxy_read_timeout 60s;
+    proxy_send_timeout 60s;
     limit_req_status 429;
     add_header X-Content-Type-Options nosniff always;
     add_header Referrer-Policy strict-origin-when-cross-origin always;
@@ -22,14 +24,35 @@ server {
     }
     location /api/v1/auth/ {
         limit_req zone=hanasaki_verify burst=6 nodelay;
-        proxy_read_timeout 18s;
+        proxy_pass http://127.0.0.1:8000;
+    }
+    # 个人资料包含最多 5 MiB 头像的 Base64。
+    location = /api/v1/me {
+        client_max_body_size 8m;
         proxy_pass http://127.0.0.1:8000;
     }
     # 歌曲编辑包含最多 5 MiB 图片的 Base64，批量导入为 CSV。
     location /api/v1/admin/songs {
         client_max_body_size 8m;
-        proxy_read_timeout 30s;
-        proxy_send_timeout 30s;
+        proxy_pass http://127.0.0.1:8000;
+    }
+    location ~ ^/api/v1/games/versions/[0-9a-f]+/files/[0-9]+$ {
+        limit_conn game_uploads 4;
+        client_max_body_size 50000000;
+        proxy_http_version 1.1;
+        proxy_request_buffering off;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 120s;
+        proxy_pass http://127.0.0.1:8000;
+    }
+    # 游戏资料含可选的 5 MiB 封面（Base64）以及文件清单。
+    location ~ ^/api/v1/games/versions(/[0-9a-f]+/details)?$ {
+        limit_conn game_uploads 4;
+        client_max_body_size 8m;
+        proxy_pass http://127.0.0.1:8000;
+    }
+    location ~ ^/api/v1/games/[0-9a-f]+/scores$ {
+        limit_req zone=game_scores burst=6 nodelay;
         proxy_pass http://127.0.0.1:8000;
     }
     location /api/v1/ {
@@ -38,4 +61,18 @@ server {
     location / {
         proxy_pass http://127.0.0.1:3000;
     }
+}
+
+# 在独立注册域名的 HTTPS 虚拟主机内使用，证书和通配 DNS 按部署环境配置。
+# GAME_DOMAIN=games.example.net。不要在该域名上托管官网或账号 API。
+server {
+    listen 80;
+    server_name *.games.example.net;
+    location /play/ {
+        proxy_set_header Host $host;
+        proxy_set_header Cookie "";
+        proxy_pass http://127.0.0.1:8000;
+        access_log off;
+    }
+    location / { return 404; }
 }

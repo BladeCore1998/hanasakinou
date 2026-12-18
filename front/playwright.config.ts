@@ -10,6 +10,7 @@ process.env.E2E_INBOX ??= join(tmpdir(), "hana-mail-" + randomBytes(16).toString
 const isolated = process.env.E2E === "1";
 const port = isolated ? 13001 : 3000;
 const baseURL = "http://127.0.0.1:" + port;
+const maintenancePort = port + 1;
 
 export default defineConfig({
   testDir: "./tests",
@@ -28,6 +29,12 @@ export default defineConfig({
       command: "pnpm start --hostname 127.0.0.1 --port " + port,
       env: { MAINTENANCE: "false" },
       url: baseURL,
+      reuseExistingServer: false,
+    },
+    {
+      command: "pnpm start --hostname 127.0.0.1 --port " + maintenancePort,
+      env: { MAINTENANCE: "true" },
+      url: "http://127.0.0.1:" + maintenancePort,
       reuseExistingServer: false,
     },
   ],

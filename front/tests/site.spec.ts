@@ -27,7 +27,7 @@ for (const [width, height] of [[1440, 950], [390, 844], [768, 1024]]) {
   });
 }
 
-test("按歌曲搜索、收藏、刷新后取消收藏", async ({ page }) => {
+test("按歌名搜索并显示匹配结果", async ({ page }) => {
   const title = "樱花草";
   await page.goto("/");
   await page.getByRole("main").getByRole("link", { name: /歌单/ }).click();
@@ -36,20 +36,16 @@ test("按歌曲搜索、收藏、刷新后取消收藏", async ({ page }) => {
   await search.fill("无此歌曲123");
   await expect(page.getByText("没有找到歌曲")).toBeVisible();
   await search.fill(title);
-  const favorite = page.getByRole("button", { name: "收藏 " + title, exact: true });
-  await favorite.click();
-  await expect(favorite).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("link", { name: "我的收藏" }).click();
-  await expect(page).toHaveURL(/\/favorites$/);
-  await page.reload();
-  await expect(favorite).toHaveAttribute("aria-pressed", "true");
-  await favorite.click();
-  await expect(page.getByText("去逛逛歌单")).toBeVisible();
+  await expect(page.locator("li.song strong")).toHaveText([title]);
+  await expect(page.getByRole("button", { name: /收藏/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "我的收藏" })).toHaveCount(0);
 });
 
 test("用户页面与管理入口可访问", async ({ page }) => {
   await page.goto("/admin");
   await page.getByRole("link", { name: "返回首页" }).click();
+  await page.goto("/favorites");
+  await expect(page).toHaveURL("/songs");
   await page.goto("/schedule");
   await expect(page).toHaveURL("/");
   await page.getByRole("link", { name: "关于我" }).click();
@@ -61,7 +57,8 @@ test("首页卡片直达小游戏", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("main").getByRole("link", { name: /小游戏/ }).click();
   await expect(page).toHaveURL(/\/games$/);
-  await expect(page.getByRole("button", { name: "免登录试玩" })).toBeVisible();
+  await page.getByRole("article").filter({hasText:"花咲浓的圣诞返场"}).getByRole("link", { name: "开始游戏" }).click();
+  await expect(page.frameLocator(".gh-player iframe").getByRole("button", { name: "免登录试玩" })).toBeVisible();
 });
 
 test("首页不读取歌单，进入歌单后可重试失败请求", async ({ page }) => {

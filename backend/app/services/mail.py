@@ -1,3 +1,4 @@
+import logging
 import smtplib
 import ssl
 from email.message import EmailMessage
@@ -53,9 +54,37 @@ def verification_message(
 
 
 def deliver(settings: Settings, address: str, purpose: str, code: str) -> None:
+    _send(settings, verification_message(settings.mail_from, address, purpose, code))
+
+
+def send_review(settings: Settings, address: str, title: str, result: str, reason: str) -> None:
+    """审核已提交，发信失败不能让管理员重复执行审核。"""
+    message = EmailMessage()
+    message["From"] = settings.mail_from
+    message["To"] = address
+    message["Subject"] = f"花咲浓Official · 小游戏{result}"
+    note = f"\n\n管理员说明\n{reason}" if reason else ""
+    footer = "登录花咲浓官网，进入「小游戏」里的「我的投稿」可以查看和管理作品。"
+    message.set_content(f"你好，\n\n你的小游戏《{title}》有了新的审核结果。\n{result}。{note}\n\n{footer}\n")
+    comment = f'<p style="white-space:pre-wrap">管理员说明<br>{escape(reason)}</p>' if reason else ""
+    message.add_alternative(
+        '<div lang="zh-CN" style="max-width:480px;margin:auto;padding:24px;color:#432f40;'
+        'font:16px/1.8 sans-serif;overflow-wrap:anywhere;background:#fff6fa;border-radius:20px">'
+        '<strong style="color:#884161">花咲浓Official · 小游戏投稿</strong>'
+        f'<h2 style="font-size:20px">{escape(result)}</h2>'
+        f'<p>你的作品《{escape(title)}》</p>{comment}'
+        f'<p style="color:#625567;font-size:14px">{footer}</p></div>',
+        subtype="html",
+    )
+    try:
+        _send(settings, message)
+    except HTTPException as exc:
+        logging.getLogger("uvicorn.error").warning("game_review_mail_failed status=%s", exc.status_code)
+
+
+def _send(settings: Settings, message: EmailMessage) -> None:
     if not settings.smtp_host or not settings.mail_from:
         raise HTTPException(503, "站点暂未配置发信服务，请联系管理员")
-    message = verification_message(settings.mail_from, address, purpose, code)
     context = ssl.create_default_context()
     try:
         if settings.smtp_security == "ssl":

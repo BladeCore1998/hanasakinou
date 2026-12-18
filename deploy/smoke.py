@@ -12,7 +12,7 @@ def probe(base_url: str | None = None):
     api = base_url or "http://127.0.0.1:8000"
     for path in ("/", "/api/v1/health", "/api/v1/ready", "/api/v1/catalog"):
         origin = front if path == "/" else api
-        with urlopen(origin.rstrip("/") + path, timeout=5) as response:
+        with urlopen(origin.rstrip("/") + path, timeout=60) as response:
             if response.status != 200:
                 raise ValueError(path)
             if path == "/":

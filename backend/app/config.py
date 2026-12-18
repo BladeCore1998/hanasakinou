@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     rustfs_access_key: SecretStr = SecretStr("")
     rustfs_secret_key: SecretStr = SecretStr("")
 
+    game_storage: str = ".game-files"
+    game_domain: str = "localhost:8000"
+
     secure_cookie: bool = False
     docs: bool = True
     smtp_host: str = ""

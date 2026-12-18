@@ -5,7 +5,7 @@ const centers = [[218,214],[627,210],[1036,211],[216,623],[627,623],[1036,623],[
 
 export async function downloadCard(game: Encore, atlas: HTMLImageElement, nickname: string) {
   const background = new Image();
-  background.src = "/games/encore/village.webp";
+  background.src = "./village.webp";
   await background.decode();
   const card = document.createElement("canvas");
   card.width = 900;

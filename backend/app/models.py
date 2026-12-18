@@ -1,6 +1,7 @@
+import secrets
 from datetime import date, time
 
-from sqlalchemy import BigInteger, ForeignKey, String, UniqueConstraint
+from sqlalchemy import BigInteger, ForeignKey, Index, JSON, String, UniqueConstraint
 from sqlalchemy.dialects.mysql import MEDIUMBLOB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -42,6 +43,12 @@ class Account(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(32), unique=True)
     email: Mapped[str | None] = mapped_column(String(254), unique=True, index=True)
+    nickname: Mapped[str] = mapped_column(
+        String(20), default=lambda: f"小花浓{secrets.randbelow(1_000_000):06d}", server_default="小花浓"
+    )
+    avatar_hash: Mapped[str | None] = mapped_column(String(64))
+    avatar_data: Mapped[bytes | None] = mapped_column(MEDIUMBLOB, deferred=True)
+    disabled: Mapped[bool] = mapped_column(server_default="0")
     password_hash: Mapped[str] = mapped_column(String(255))
     admin: Mapped[bool] = mapped_column(default=False)
     encore_name: Mapped[str | None] = mapped_column(String(12))
@@ -73,6 +80,8 @@ class Login(Base):
 
 
 class Favorite(Base):
+    """保留历史收藏表映射，避免迁移工具将其识别为待删除的表。"""
+
     __tablename__ = "favorites"
     account_id: Mapped[int] = mapped_column(
         ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True
@@ -88,3 +97,50 @@ class EmailCode(Base):
     code_hash: Mapped[str] = mapped_column(String(255))
     sent_at: Mapped[int] = mapped_column(index=True)
     attempts: Mapped[int]
+
+
+class Game(Base):
+    __tablename__ = "games"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id"), index=True)
+    published: Mapped[str | None] = mapped_column(String(32), unique=True)
+    hide_request: Mapped[str | None] = mapped_column(String(200))
+
+
+class GameNotice(Base):
+    """仅映射 0009 的历史站内通知表，保留已有数据。新审核结果只发邮件。"""
+    __tablename__ = "game_notices"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(60))
+    message: Mapped[str] = mapped_column(String(255))
+    created: Mapped[int] = mapped_column(BigInteger)
+    seen: Mapped[bool] = mapped_column(server_default="0")
+
+
+class GameVersion(Base):
+    __tablename__ = "game_versions"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    game_id: Mapped[str] = mapped_column(ForeignKey("games.id"), index=True)
+    title: Mapped[str] = mapped_column(String(60))
+    description: Mapped[str] = mapped_column(String(500))
+    cover_hash: Mapped[str | None] = mapped_column(String(64))
+    cover_data: Mapped[bytes | None] = mapped_column(MEDIUMBLOB, deferred=True)
+    state: Mapped[str] = mapped_column(String(16), index=True)
+    created: Mapped[int] = mapped_column(BigInteger)
+    files: Mapped[list[dict]] = mapped_column(JSON, deferred=True)
+    build_id: Mapped[str | None] = mapped_column(String(32))
+    reason: Mapped[str] = mapped_column(String(200), default="")
+    preview_key: Mapped[str | None] = mapped_column(String(32))
+    preview_until: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class GameScore(Base):
+    __tablename__ = "game_scores"
+    __table_args__ = (Index("ix_game_best", "game_id", "kind", "value"),)
+    game_id: Mapped[str] = mapped_column(ForeignKey("games.id"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(8), primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True)
+    value: Mapped[int]
+    name: Mapped[str] = mapped_column(String(12))
+    updated: Mapped[int] = mapped_column(BigInteger)

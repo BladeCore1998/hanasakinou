@@ -12,8 +12,11 @@ services:
         --limit-concurrency 64 --timeout-graceful-shutdown 15
     networks: [default, common]
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${API_HOST_PORT:-8000}:8000"
+    volumes:
+      - game-files:/srv/.game-files
     environment:
+      GAME_DOMAIN: ${GAME_DOMAIN:-localhost:8000}
       TZ: ${TZ:-Asia/Shanghai}
       MYSQL_HOST: ${MYSQL_HOST:-mysql}
       MYSQL_PORT: "${MYSQL_PORT:-3306}"
@@ -41,9 +44,9 @@ services:
     restart: unless-stopped
     stop_grace_period: 25s
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=4)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=60)"]
       interval: 15s
-      timeout: 5s
+      timeout: 65s
       retries: 3
       # Alembic 首次连接 MySQL 最长重试 120 秒。
       start_period: 150s
@@ -51,7 +54,7 @@ services:
   front:
     image: ghcr.io/bladecore1998/hanasakinou/front:${IMAGE_TAG:?set IMAGE_TAG in docker/.env}
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${FRONT_HOST_PORT:-3000}:3000"
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       MAINTENANCE: ${MAINTENANCE:-true}
@@ -67,3 +70,6 @@ networks:
   common:
     external: true
     name: hanasakinou-common
+
+volumes:
+  game-files:

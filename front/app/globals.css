@@ -102,7 +102,7 @@ a, button { transition: color .2s, transform .2s, box-shadow .2s; }
 .wrap { width: min(86%, 1160px); margin-inline: auto; }
 
 header { background: #fff; border-bottom: 1px solid var(--line); }
-.top, .brand, .top nav, .favorites, .button,
+.top, .brand, .top nav, .button,
 .section-title, li, .search, .about {
   display: flex;
   align-items: center;
@@ -141,10 +141,10 @@ header { background: #fff; border-bottom: 1px solid var(--line); }
   border-radius: 2px;
 }
 .top nav a:hover, .top nav a[aria-current],
-.song button:hover, .song button[aria-pressed=true], .about a:not(.button), .empty a {
+.about a:not(.button) {
   color: var(--accent);
 }
-.favorites, .button {
+.button {
   border: 1px solid var(--field);
   border-radius: 13px;
   color: var(--accent);
@@ -153,12 +153,9 @@ header { background: #fff; border-bottom: 1px solid var(--line); }
   justify-content: center;
   gap: 9px;
 }
-.favorites { font-size: 14px; padding: 8px 19px; background: var(--tint); border-color: var(--field); }
-.favorites[aria-current] { color: white; background: var(--primary); border-color: var(--primary); }
-.favorites[aria-current] svg { fill: currentColor; }
 .button { width: 148px; height: 48px; letter-spacing: .04em; }
 .primary { background: var(--primary); color: white; border: 0; box-shadow: var(--button-shadow); }
-.button:hover, .favorites:hover { transform: translateY(-2px); box-shadow: var(--button-shadow); }
+.button:hover { transform: translateY(-2px); box-shadow: var(--button-shadow); }
 
 .hero {
   position: relative;
@@ -276,7 +273,6 @@ li small { display: flex; gap: 5px; color: var(--muted); font-size: .875rem; fon
 .cover-2 { background-position: right top; }
 .cover-3 { background-position: left bottom; }
 .cover-4 { background-position: right bottom; }
-.song button { color: #937aa9; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; }
 .search { gap: 10px; color: var(--muted); border: 1px solid var(--field); border-radius: 12px; padding: 9px 16px; margin: 20px 0 8px; }
 .search:focus-within { border-color: var(--accent); }
 input[type=search] { border: 0; outline: none; width: 100%; color: var(--ink); }
@@ -315,7 +311,6 @@ footer { text-align: center; padding: 28px 0; font-size: 13px; color: var(--text
   .top { height: auto; flex-wrap: wrap; padding-top: 10px; }
   .brand { font-size: 1.5rem; gap: 6px; }
   .brand img { width: 40px; height: 40px; }
-  .favorites { font-size: 13px; padding: 6px 12px; gap: 5px; }
   .single { width: 92%; margin: 24px auto; }
   .hero { height: 380px; background-position: 55% center; }
   .intro h1 { font-size: 3.75rem; }
@@ -356,7 +351,7 @@ footer { text-align: center; padding: 28px 0; font-size: 13px; color: var(--text
 }
 
 .account, .login-fields { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
-.account summary, .retry button, .account a, .account button:not(.primary) { cursor: pointer; color: var(--accent); padding: 0; }
+.retry button, .account a, .account button:not(.primary) { cursor: pointer; color: var(--accent); padding: 0; }
 .login-fields input { border: 1px solid var(--field); border-radius: 12px; padding: 10px; width: min(100%, 200px); }
 .login-fields .button { width: 88px; height: 42px; }
 button:disabled { opacity: .55; cursor: wait; }

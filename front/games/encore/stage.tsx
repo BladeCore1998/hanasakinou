@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, BookOpen, Pause, RotateCcw, Trophy, Volume2, VolumeX } from "lucide-react";
-import { settleEncore, useRanking, useViewer, type Recording } from "@/services/api";
+import { settleEncore, useRanking, type Recording } from "./sdk";
 import { Encore, HEIGHT, STEP, WIDTH } from "./physics";
 import { downloadCard, paint } from "./paint";
 import { Chimes } from "./chimes";
@@ -13,7 +13,6 @@ type Status = "loading" | "playing" | "paused" | "end" | "error" | "restart";
 
 export default function Stage({round,owner,leave,restart,busy,notice}: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const { mutate } = useViewer();
   const {data: ranks, mutate: refresh} = useRanking("score",owner);
   const [game] = useState(() => new Encore(round.sequence));
   const [sound] = useState(()=>new Chimes());
@@ -23,7 +22,7 @@ export default function Stage({round,owner,leave,restart,busy,notice}: Props) {
   const [stats,setStats] = useState({ score:0, lights:0, next:game.next, chain:0, mask:round.album, drops:0 });
   const [atlas] = useState(() => {
     const image = new Image();
-    image.src = "/games/encore/ornaments.webp";
+    image.src = "./ornaments.webp";
     return image;
   });
   const [best] = useState(()=>localNumber(owner + ":best"));
@@ -71,12 +70,6 @@ export default function Stage({round,owner,leave,restart,busy,notice}: Props) {
     }).catch(() => { if (!disposed) setStatus("error"); });
     return () => { disposed = true; sound.close(); };
   }, [atlas,sound]);
-
-  useEffect(() => {
-    if (owner === GUEST) return;
-    const timer = window.setInterval(() => { void mutate().catch(() => {}); }, 15000);
-    return () => window.clearInterval(timer);
-  }, [mutate,owner]);
 
   const finish = useCallback(() => {
     if (ended.current) return;

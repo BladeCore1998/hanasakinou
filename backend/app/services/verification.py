@@ -1,16 +1,16 @@
 import secrets
 from time import time
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.models import Account, EmailCode, Login
-from app.schemas import CODE_DIGITS, CodeRequest, VerifiedPassword
+from app.schemas import CODE_DIGITS, CodeRequest, PasswordChange, VerifiedPassword
 from app.services import mail
-from app.services.accounts import digest, passwords
+from app.services.accounts import COOKIE, digest, passwords
 
 TTL = 600
 COOLDOWN = 60
@@ -93,6 +93,34 @@ def register(db: Session, data: VerifiedPassword) -> Account:
     return account
 
 
+def replace_password(db: Session, account: Account, password: str) -> None:
+    account.password_hash = passwords.hash(password)
+    db.execute(delete(Login).where(Login.account_id == account.id))
+
+
+def change_password(
+    db: Session, request: Request, account: Account, data: PasswordChange
+) -> None:
+    # 与邮箱重置保持相同的加锁顺序。验证失败时事务回滚，原验证码仍可使用。
+    if account.email:
+        db.execute(
+            update(EmailCode)
+            .where(EmailCode.key == mailbox_key(account.email, "reset"))
+            .values(attempts=0)
+        )
+    db.refresh(account, with_for_update=True)
+    login = db.get(Login, digest(request.cookies[COOKIE]), with_for_update=True)
+    if not login or login.expires <= int(time()) or account.disabled:
+        raise HTTPException(401, "请重新登录")
+    current = data.current_password.get_secret_value()
+    if not passwords.verify(current, account.password_hash):
+        raise HTTPException(400, "当前密码错误")
+    new = data.new_password.get_secret_value()
+    if new == current:
+        raise HTTPException(400, "新密码不能与当前密码相同")
+    replace_password(db, account, new)
+
+
 def reset_password(db: Session, data: VerifiedPassword) -> None:
     consume(db, data, "reset")
     account = db.scalar(
@@ -102,6 +130,5 @@ def reset_password(db: Session, data: VerifiedPassword) -> None:
     if not account or account.email != data.email:
         db.commit()
         raise HTTPException(400, "该邮箱尚未注册，请先注册")
-    account.password_hash = passwords.hash(data.password.get_secret_value())
-    db.execute(delete(Login).where(Login.account_id == account.id))
+    replace_password(db, account, data.password.get_secret_value())
     db.commit()

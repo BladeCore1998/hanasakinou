@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { Crown, Timer, Trophy, X } from "lucide-react";
-import { Retry } from "@/components/account";
-import { useRanking, useViewer } from "@/services/api";
+import { useRanking, useViewer, localNumber } from "./sdk";
+export { localNumber, saveNumber } from "./sdk";
 
 export const names = ["困困浓","围巾浓","铃铛浓","雪兔浓","麋鹿浓","礼盒浓","唱诗浓","星夜浓","圣诞歌姬"];
 export type Round = { id: string; player: string | null; sequence: number[]; nickname: string; album: number };
@@ -53,7 +53,7 @@ export function Ranks({ close }: { close: () => void }) {
       <button aria-pressed={kind === "speed"} onClick={()=>setKind("speed")}><Timer size={17}/>最快返场榜</button>
     </div>
     <small>{kind === "score" ? "单局最高分" : "首次合出九阶的最快用时"} · 前 50 名</small>
-    {error ? <Retry onRetry={()=>mutate()}/> : !data ? <p>读取中…</p> : <>
+    {error ? <button onClick={()=>void mutate()}>重新加载</button> : !data ? <p>读取中…</p> : <>
       {!data.entries.length ? <p className="rank-empty">还没有纪录，等你来点亮！</p> :
         <div className="rank-scroll">
           <div className="podium">{data.entries.slice(0,3).map(e=>
@@ -71,13 +71,6 @@ export function Ranks({ close }: { close: () => void }) {
       </> : viewer?.username ? "你还没有这项成绩" : "登录后参加挑战，成绩自动上榜"}</div>
     </>}
   </div>;
-}
-
-export function localNumber(key: string) {
-  try { return Number(localStorage.getItem("hana:encore:" + key)) || 0; } catch { return 0; }
-}
-export function saveNumber(key: string, n: number) {
-  try { localStorage.setItem("hana:encore:" + key, String(n)); } catch { /* 存储不可用时仍可游戏 */ }
 }
 
 export function Collection({ close, extra = 0 }: { close: () => void; extra?: number }) {

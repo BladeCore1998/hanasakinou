@@ -1,13 +1,15 @@
 import logging
+import asyncio
 import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.api.v1 import router
+from app.api.v1.games import assets
 from app.config import Settings
 from app.db import build_engine
 
@@ -20,6 +22,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.engine = build_engine(settings)
+        app.state.upload_slots = asyncio.Semaphore(4)
         try:
             yield
         finally:
@@ -36,6 +39,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.middleware("http")
     async def handle_request(request: Request, call_next):
         request.state.request_id = uuid.uuid4().hex
+        domain = request.app.state.settings.game_domain
+        if request.headers.get("host", "").endswith("." + domain) != request.url.path.startswith("/play/"):
+            return Response(status_code=404)
         if request.method not in {"GET", "HEAD", "OPTIONS"} and (
             request.headers.get("x-hana-client") != "web"
             or request.headers.get("sec-fetch-site") == "cross-site"
@@ -44,7 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         else:
             response = await call_next(request)
         response.headers["X-Request-ID"] = request.state.request_id
-        response.headers["Cache-Control"] = "no-store"
+        response.headers.setdefault("Cache-Control", "no-store")
         return response
 
     @app.exception_handler(RequestValidationError)
@@ -75,6 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     app.include_router(router)
+    app.include_router(assets)
     return app
 
 

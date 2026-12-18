@@ -7,7 +7,7 @@ from pwdlib import PasswordHash
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.models import Account, Favorite, Login, Song
+from app.models import Account, Login
 from app.schemas import Credentials, LoginData, Viewer
 
 COOKIE = "hana_session"
@@ -38,7 +38,7 @@ def current(db: Session, request: Request) -> Account | None:
     return db.scalar(
         select(Account)
         .join(Login)
-        .where(Login.digest == digest(token), Login.expires > int(time()))
+        .where(Login.digest == digest(token), Login.expires > int(time()), Account.disabled.is_(False))
     )
 
 
@@ -56,6 +56,8 @@ def login(
     )
     if not valid or not account:
         raise HTTPException(401, "账号或密码错误")
+    if account.disabled:
+        raise HTTPException(403, "账号已停用，请联系管理员")
     return open_session(db, request, response, account)
 
 
@@ -92,18 +94,19 @@ def logout(db: Session, request: Request, response: Response) -> None:
     )
 
 
-def viewer(db: Session, account: Account | None) -> Viewer:
+def avatar_url(account: Account) -> str | None:
+    if account.avatar_hash:
+        return f"/api/v1/users/{account.id}/avatar/{account.avatar_hash}"
+    return None
+
+
+def viewer(account: Account | None) -> Viewer:
     if account is None:
         return Viewer()
-    favorites = db.scalars(
-        select(Favorite.song_id)
-        .join(Song)
-        .where(Favorite.account_id == account.id, Song.published)
-        .order_by(Favorite.song_id)
-    )
     return Viewer(
         username=account.username,
         email=account.email,
+        nickname=account.nickname,
+        avatar_url=avatar_url(account),
         admin=account.admin,
-        favorites=list(favorites),
     )

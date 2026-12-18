@@ -52,8 +52,8 @@ jobs:
           - image: front
             contexts: ""
           - image: backend
-            # 后端通过 COPY --from=encore 读取游戏规则和重放脚本。
-            contexts: encore=./front/games/encore
+            # 官方游戏离线构建，服务端只分发成品并运行固定验分脚本。
+            contexts: gamefront=./front
     steps:
       - uses: actions/checkout@v6
         with:

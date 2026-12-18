@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>本地试玩资源</title>
+<script>
+// Keep files in this page, so an idle worker can restart without disk storage.
+const host = new URL(document.referrer).origin;
+const files = new Map();
+navigator.serviceWorker?.addEventListener("message", event => {
+  const blob = files.get(event.data);
+  event.ports[0].postMessage(blob);
+  if (!blob) parent.postMessage({missing: event.data}, host);
+});
+window.addEventListener("message", async event => {
+  if (event.source !== parent || event.origin !== host || files.size) return;
+  try {
+    for (const {path, blob} of event.data) files.set(path, blob);
+    const registration = await navigator.serviceWorker.register("./preview-worker.js");
+    window.addEventListener("pagehide", () => registration.unregister(), {once:true});
+    await navigator.serviceWorker.ready;
+    parent.postMessage("ready", host);
+  } catch {
+    parent.postMessage("unsupported", host);
+  }
+});
+</script>

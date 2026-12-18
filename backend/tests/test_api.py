@@ -1,5 +1,4 @@
 import secrets
-from concurrent.futures import ThreadPoolExecutor
 from time import time
 
 from alembic import command
@@ -59,21 +58,22 @@ def test_demo_and_guest(client):
     assert len(catalog["songs"]) == 4
     assert catalog["songs"][0]["id"] == "sakura"
     assert client.get(API + "/me").json()["username"] is None
-    assert client.put(API + "/favorites/sakura").status_code == 401
+    assert "favorites" not in client.get(API + "/me").json()
 
 
-def test_account_favorites_and_session(client):
+def test_favorites_removed(client):
     sign_in(client)
-    assert client.put(API + "/favorites/missing").status_code == 404
-    url = API + "/favorites/sakura"
-    for _ in range(2):
-        assert client.put(url).json()["favorites"] == ["sakura"]
+    assert "favorites" not in client.get(API + "/me").json()
+    assert client.put(API + "/favorites/sakura").status_code == 404
+    assert client.delete(API + "/favorites/sakura").status_code == 404
+
+
+def test_account_session(client):
+    sign_in(client)
     assert client.post(API + "/admin/songs", json=SONG).status_code == 403
-    assert client.delete(url, headers={"X-Hana-Account": "other"}).status_code == 409
-    for _ in range(2):
-        assert client.delete(url).json()["favorites"] == []
+    assert client.get(API + "/admin/songs", headers={"X-Hana-Account": "other"}).status_code == 409
     assert client.post(API + "/logout").status_code == 200
-    assert client.put(url).status_code == 401
+    assert client.get(API + "/admin/songs").status_code == 401
     with Session(client.app.state.engine) as db:
         assert db.scalar(select(Login)) is None
 
@@ -84,21 +84,7 @@ def test_expiry(client):
         db.execute(update(Login).values(expires=int(time()) - 1))
         db.commit()
     assert client.get(API + "/me").json()["username"] is None
-    assert client.put(API + "/favorites/sakura").status_code == 401
-
-
-def test_concurrent_favorites(client):
-    sign_in(client)
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        results = list(
-            pool.map(
-                lambda _: client.put(API + "/favorites/sakura").status_code, range(6)
-            )
-        )
-    assert results == [200] * 6
-    assert client.get(API + "/me").json()["favorites"] == ["sakura"]
-    sign_in(client, "second")
-    assert client.get(API + "/me").json()["favorites"] == []
+    assert client.get(API + "/admin/songs").status_code == 401
 
 
 def test_request_validation(client):

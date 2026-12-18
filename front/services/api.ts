@@ -1,6 +1,8 @@
 import useSWR from "swr";
 import { z } from "zod";
 
+const API_TIMEOUT_MS = 60_000;
+
 const text = z.string().min(1);
 const catalog = z.object({
   songs: z.array(z.object({
@@ -10,18 +12,20 @@ const catalog = z.object({
   })),
 });
 export type Song = z.infer<typeof catalog>["songs"][number];
-const viewer = z.object({
-  username: text.nullable(), email: text.nullable(), admin: z.boolean(), favorites: z.array(text),
+const profile = z.object({
+  username: text, email: text.nullable(), admin: z.boolean(), nickname: text, avatar_url: text.nullable(),
+});
+const viewer = profile.extend({
+  username: text.nullable(), nickname: text.nullable(),
 });
 
 class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
-async function request<T>(path: string, schema: z.ZodType<T>, method = "GET", data?: object, user?: string) {
+export async function request<T>(path: string, schema: z.ZodType<T>, method = "GET", data?: object, user?: string) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), path.startsWith("admin/songs") ? 30000 :
-    path === "auth/email-code" ? 20000 : 6000);
+  const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
   try {
     const response = await fetch("/api/v1/" + path, {
       method, cache: "no-store", signal: controller.signal, credentials: "same-origin",
@@ -32,6 +36,7 @@ async function request<T>(path: string, schema: z.ZodType<T>, method = "GET", da
       body: data ? JSON.stringify(data) : undefined,
     });
     const payload = await response.json().catch(() => null);
+    controller.signal.throwIfAborted();
     if (!response.ok) {
       const detail = response.status < 500 && typeof payload?.detail === "string" ? payload.detail :
         response.status === 413 ? "请求过大，请检查文件大小或服务器上传限制" : "服务暂不可用";
@@ -41,6 +46,9 @@ async function request<T>(path: string, schema: z.ZodType<T>, method = "GET", da
     if (!result.success) throw new ApiError(502, "数据格式异常");
     return result.data;
   } catch (error) {
+    if (controller.signal.aborted) {
+      throw new ApiError(408, method === "GET" ? "请求超时，请重试" : "请求超时，请先确认操作结果再重试");
+    }
     if (error instanceof ApiError) throw error;
     throw new ApiError(503, "无法连接服务，请稍后重试");
   } finally {
@@ -62,6 +70,9 @@ export function useManagedSongs(username: string) {
 }
 export const changeSong = (username: string, id: string, data: Partial<Pick<Song,"pinned"|"published">>) =>
   request("admin/songs/" + encodeURIComponent(id), z.object({updated:z.literal(true)}), "PATCH", data, username);
+export const moveSong = (username: string, song: Song, target: Song) =>
+  request("admin/songs/" + encodeURIComponent(song.id) + "/move", z.object({updated:z.literal(true)}),
+    "POST", {target_id:target.id, pinned:song.pinned}, username);
 export const exportSongs = (username: string, template = false) =>
   request("admin/songs/export?template=" + template, z.object({content:text}), "GET", undefined, username);
 export const importSongs = (username: string, content: string, preview: boolean, overwrite = false) =>
@@ -70,27 +81,36 @@ export const importSongs = (username: string, content: string, preview: boolean,
 export function useViewer() {
   return useSWR("me", () => request("me", viewer), readOptions);
 }
+export const saveProfile = (username: string, nickname: string, avatar?: string | null) =>
+  request("me", viewer, "PATCH", { nickname, avatar }, username);
+export const changePassword = (username: string, current: string, next: string) =>
+  request("auth/change-password", z.object({ updated: z.literal(true) }), "POST",
+    { current_password: current, new_password: next }, username);
 export const signIn = (username: string, password: string) =>
   request("login", viewer, "POST", { username, password });
 export const signOut = () => request("logout", viewer, "POST");
-export const saveFavorite = (username: string, id: string, selected: boolean) =>
-  request("favorites/" + encodeURIComponent(id), viewer, selected ? "PUT" : "DELETE", undefined, username);
 export const publishSong = (username: string, data: object) =>
   request("admin/songs", z.object({ created: z.literal(true) }), "POST", data, username);
 
-export const editSong = (username: string, id: string, data: object) =>
-  request("admin/songs/" + encodeURIComponent(id), z.object({ updated: z.literal(true) }), "PUT", data, username);
+export const editSong = (username: string, original: Song, data: object) =>
+  request("admin/songs/" + encodeURIComponent(original.id), z.object({ updated: z.literal(true) }),
+    "PUT", {...data, id:original.id, original}, username);
 export const deleteSong = (username: string, id: string) =>
   request("admin/songs/" + encodeURIComponent(id), z.object({ deleted: z.literal(true) }), "DELETE", undefined, username);
 
-export const findCovers = (username: string, title: string, artist: string) =>
-  request("admin/covers?" + new URLSearchParams({ title, artist }),
-    z.array(z.object({ id: text, album: text, year: z.string() })), "GET", undefined, username);
+const coverProvider = z.enum(["qq", "netease", "deezer"]);
+export type CoverSource = z.infer<typeof coverProvider> | "all";
+export const findCovers = (username: string, title: string, source: CoverSource) =>
+  request("admin/covers?" + new URLSearchParams({ title, source }),
+    z.array(z.object({
+      id: text, title: text, artist: z.string(), album: text, year: z.string(), image: text, source: coverProvider,
+    })), "GET", undefined, username);
 
 const users = z.object({
-  users: z.array(z.object({ id: z.number(), username: text, email: text.nullable(), admin: z.boolean() })),
+  users: z.array(profile.extend({ id: z.number(), disabled: z.boolean() })),
   total: z.number(),
 });
+export type ManagedUser = z.infer<typeof users>["users"][number];
 export function useUsers(username: string, page: number, q: string) {
   const params = new URLSearchParams({page: String(page), q});
   return useSWR(["users",username,page,q], () => request("admin/users?" + params, users, "GET", undefined, username),
@@ -98,6 +118,11 @@ export function useUsers(username: string, page: number, q: string) {
 }
 export const setRole = (username: string, id: number, admin: boolean) =>
   request("admin/users/" + id + "/role", z.object({updated:z.literal(true)}), "PUT", {admin}, username);
+export const setDisabled = (username: string, id: number, disabled: boolean) =>
+  request("admin/users/" + id + "/status", z.object({updated:z.literal(true)}), "PUT", {disabled}, username);
+export const moderateProfile = (username: string, id: number, nickname: string, reset: boolean) =>
+  request("admin/users/" + id + "/profile", z.object({updated:z.literal(true)}), "PATCH",
+    {nickname, reset_avatar: reset}, username);
 
 export const sendCode = (email: string, purpose: "register" | "reset") =>
   request("auth/email-code", z.object({ sent: z.literal(true), preview: z.boolean() }), "POST", { email, purpose });
@@ -114,13 +139,3 @@ export type Recording = { id: string; moves: [number, number][]; ticks: number; 
 export const settleEncore = (username: string, recording: Recording) =>
   request("games/encore/settle", z.object({ score: z.number().nullable(), speed: z.number().nullable() }),
     "POST", recording, username);
-
-const entry = z.object({
-  name: text, tier: z.number(), rank: z.number(), value: z.number(), gap: z.number(),
-});
-const ranking = z.object({
-  entries: z.array(entry), mine: entry.nullable(), nickname: text.nullable(), album: z.number(),
-});
-export function useRanking(kind: "score" | "speed", username?: string | null) {
-  return useSWR(["encore", kind, username], () => request("games/encore/rankings?kind=" + kind, ranking), readOptions);
-}

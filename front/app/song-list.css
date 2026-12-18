@@ -11,7 +11,6 @@
   border-radius: 22px 22px 0 0;
 }
 .single .section-title h1 { font: var(--page-title); }
-.song button[aria-pressed=true] { color: #ad4479; }
 @media (max-width: 1000px) {
   .single .section-title { margin: -20px -18px 18px; padding-inline: 18px; }
 }
@@ -43,7 +42,6 @@
 .pick-copy small { display: block; color: var(--muted); margin-block: 2px; }
 .picked button { color: var(--accent); gap: 5px; white-space: nowrap; padding: 7px 4px; font-size: 14px; }
 .picked button:first-of-type { border-radius: 9px; padding-inline: 12px; background: white; }
-.song button { flex-shrink: 0; }
 .pinned { display: inline-flex; align-items: center; gap: 2px; color: #704997; font-weight: 600; white-space: nowrap; }
 .song small { flex-wrap: wrap; }
 .song .tag { max-width: 30%; white-space: normal; overflow-wrap: anywhere; }

@@ -1,10 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState, type PointerEvent } from "react";
 import { useSWRConfig } from "swr";
-import { FileSpreadsheet, Music2, Pin, Plus, UsersRound } from "lucide-react";
-import { changeSong, deleteSong, useManagedSongs, useViewer, type Song } from "@/services/api";
+import { FileSpreadsheet, GripVertical, Music2, Pin, Plus, UsersRound } from "lucide-react";
+import { changeSong, deleteSong, moveSong, useManagedSongs, useViewer, type Song } from "@/services/api";
 import { matches, pageSize, pageOf, Pagination, SongCover, SongSearch } from "@/components/song-tools";
 import { Retry } from "@/components/account";
 
@@ -15,6 +16,11 @@ const Users = dynamic(() => import("./users").then(module => module.Users), { ss
 const filters = ["全部", "已发布", "草稿", "置顶"] as const;
 type Filter = typeof filters[number];
 
+function targetAt(event: PointerEvent<HTMLButtonElement>) {
+  return document.elementFromPoint(event.clientX, event.clientY)
+    ?.closest<HTMLElement>("[data-song-id]")?.dataset.songId;
+}
+
 function SongManager({username}: {username: string}) {
   const {data,error,mutate} = useManagedSongs(username);
   const {mutate: refresh} = useSWRConfig();
@@ -24,6 +30,7 @@ function SongManager({username}: {username: string}) {
   const [edit,setEdit] = useState<Song | "new" | "transfer" | null>(null);
   const [message,setMessage] = useState("");
   const [busy,setBusy] = useState(false);
+  const [drag, setDrag] = useState<{from: string; over?: string} | null>(null);
   const all = data?.songs ?? [];
   const groups = {
     全部: all, 已发布: all.filter(s=>s.published),
@@ -31,6 +38,28 @@ function SongManager({username}: {username: string}) {
   };
   const songs = groups[filter].filter(song=>matches(song,query) || song.id.includes(query.trim()));
   const page = pageOf(songs.length,requested);
+  const offset = (page-1)*pageSize;
+  const dragging = songs.findIndex(song=>song.id===drag?.from);
+
+  async function move(song: Song, target?: Song) {
+    if (busy || !target || target.id === song.id) return;
+    if (song.pinned !== target.pinned) {
+      setMessage("置顶和普通歌曲分别排序，跨组移动请先更改置顶状态。");
+      return;
+    }
+    setBusy(true);
+    setMessage("正在保存排序…");
+    try {
+      await moveSong(username, song, target);
+      await saved("排序已保存", false);
+      setPage(Math.floor(songs.indexOf(target)/pageSize)+1);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "排序保存失败，请重试");
+      await mutate();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function saved(text: string, reset = true) {
     setMessage(text);
@@ -44,8 +73,8 @@ function SongManager({username}: {username: string}) {
   }
 
   async function update(song: Song, action: "pin" | "publish" | "delete") {
-    if (action === "delete" && !window.confirm("确认删除《" + song.title + "》？这也会移除所有用户对该曲的收藏。")) return;
-    if (action === "publish" && song.published && !window.confirm("将《" + song.title + "》撤回草稿？前台将隐藏这首歌，收藏会保留。")) return;
+    if (action === "delete" && !window.confirm("确认删除《" + song.title + "》？")) return;
+    if (action === "publish" && song.published && !window.confirm("将《" + song.title + "》撤回草稿？前台将隐藏这首歌。")) return;
     setBusy(true);
     setMessage("");
     try {
@@ -87,7 +116,36 @@ function SongManager({username}: {username: string}) {
     {error ? <Retry onRetry={()=>mutate()}/> : !data ? <p role="status">正在读取歌单…</p> :
     <>
       {!songs.length && <p className="empty">没有找到歌曲</p>}
-      <ul>{songs.slice((page-1)*pageSize,page*pageSize).map(song=><li className="managed-song" key={song.id}>
+      <ul>{songs.slice(offset,offset+pageSize).map((song,index)=><li className="managed-song" key={song.id}
+        data-song-id={song.id} data-dragging={drag?.from===song.id}
+        data-drop={drag?.over===song.id && drag.from!==song.id && songs[dragging]?.pinned===song.pinned
+          ? (dragging < offset+index ? "after" : "before") : undefined}>
+        <button type="button" className="song-grip" disabled={busy}
+          aria-label={"调整排序 "+song.title} title="上下拖动或按 ↑ ↓ 调整排序"
+          onPointerDown={event=>{
+            if (!event.isPrimary || event.button!==0) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            setDrag({from:song.id});
+          }}
+          onPointerMove={event=>{
+            if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+            const over = targetAt(event);
+            if (over!==drag?.over) setDrag({from:song.id,over});
+          }}
+          onPointerUp={event=>{
+            if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+            setDrag(null);
+            const id = targetAt(event);
+            void move(song, songs.find(item=>item.id===id));
+          }}
+          onLostPointerCapture={()=>setDrag(null)}
+          onKeyDown={event=>{
+            if (event.key!=="ArrowUp" && event.key!=="ArrowDown") return;
+            event.preventDefault();
+            void move(song, songs[offset+index+(event.key==="ArrowUp" ? -1 : 1)]);
+          }}>
+          <GripVertical size={18}/>
+        </button>
         <SongCover song={song}/>
         <div><strong>{song.title}</strong><small>{song.artist} · {song.language}{song.demo && " · 示例"}</small></div>
         <span className="song-state" data-live={song.published}>
@@ -108,6 +166,7 @@ function SongManager({username}: {username: string}) {
 }
 
 export function Editor() {
+  const router = useRouter();
   const { data, error } = useViewer();
   const [users,setUsers] = useState(false);
   if (error || !data?.admin || !data.username) return null;
@@ -115,6 +174,7 @@ export function Editor() {
     <div className="manager-tabs">
       <button aria-pressed={!users} onClick={()=>setUsers(false)}><Music2 size={17}/>歌单管理</button>
       <button aria-pressed={users} onClick={()=>setUsers(true)}><UsersRound size={17}/>用户管理</button>
+      <button onClick={()=>router.push("/admin/games")}>游戏审核</button>
     </div>
     {users ? <Users username={data.username}/> : <SongManager username={data.username}/>}
   </div>;

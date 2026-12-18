@@ -23,6 +23,8 @@ def main():
     smtp_port = 18026 if isolated else 18027
     with TemporaryDirectory() as tmp, local_mysql(Path(tmp)) as database:
         settings = local_settings(database(), smtp_port)
+        settings.game_storage = str(Path(tmp) / "games")
+        settings.game_domain = f"localhost:{port}"
         engine = build_engine(settings)
         with Session(engine) as db:
             create_account(

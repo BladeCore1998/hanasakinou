@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Song
 from app.repositories.catalog import catalog
-from app.schemas import Payload, SongIn
+from app.schemas import Payload, SongIn, new_song_id
 
 COLUMNS = {
     "id": "歌曲编号",
@@ -21,7 +21,7 @@ COLUMNS = {
     "cover": "备用插画",
     "release_id": "发行编号",
 }
-REQUIRED = {"歌曲编号", "标题", "歌手", "语言"}
+REQUIRED = {"标题", "歌手", "语言"}
 
 
 class ImportSongs(Payload):
@@ -45,7 +45,7 @@ def export_songs(db: Session, template: bool) -> str:
     writer.writerow(COLUMNS.values())
     if template:
         writer.writerow(
-            ["sample-01", "示例歌名", "示例歌手", "中文", 100, "否", "草稿", 1, ""]
+            ["", "示例歌名", "示例歌手", "中文", 100, "否", "草稿", 1, ""]
         )
     else:
         for song in catalog(db, include_drafts=True).songs:
@@ -79,7 +79,7 @@ def parse_songs(content: str) -> list[SongIn]:
             or set(headers).difference(COLUMNS.values())
         ):
             raise HTTPException(
-                422, "请使用模板表头，至少包含歌曲编号、标题、歌手、语言"
+                422, "请使用模板表头，至少包含标题、歌手、语言"
             )
         for row in reader:
             line = reader.line_num
@@ -103,6 +103,8 @@ def parse_songs(content: str) -> list[SongIn]:
                             f"第 {line} 行「{COLUMNS[key]}」请填写{'、'.join(mapping)}",
                         )
                     values[key] = mapping[values[key]]
+            if "id" not in values:
+                values["id"] = new_song_id()
             values.setdefault("cover", 1)
             values.setdefault("published", False)
             try:

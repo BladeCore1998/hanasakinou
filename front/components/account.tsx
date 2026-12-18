@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { ChevronDown, LockKeyhole } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { register, resetPassword, sendCode, signIn, signOut, useViewer } from "@/services/api";
+import { changePassword, register, resetPassword, sendCode, signIn, signOut, useViewer } from "@/services/api";
+import { Avatar, Profile } from "./profile";
 
 type Mode = "login" | "register" | "reset";
 const titles = { login: "登录", register: "注册", reset: "重置密码" };
@@ -14,6 +16,7 @@ function AuthForm({ admin }: { admin: boolean }) {
   const { mutate } = useViewer();
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -26,11 +29,16 @@ function AuthForm({ admin }: { admin: boolean }) {
     return () => clearTimeout(timer);
   }, [remaining]);
 
-  function change(next: Mode) {
-    setMode(next);
+  function clearVerification() {
+    setCode("");
     setNotice("");
     setError("");
     setRemaining(0);
+  }
+
+  function change(next: Mode) {
+    setMode(next);
+    clearVerification();
   }
 
   async function requestCode() {
@@ -40,6 +48,7 @@ function AuthForm({ admin }: { admin: boolean }) {
     setError("");
     try {
       const delivery = await sendCode(email.trim(), mode);
+      setCode("");
       setRemaining(60);
       setNotice(delivery.preview ? "当前为本地预览，请在 backend/.local-preview/latest.txt 查看验证码，不会发到真实邮箱。" : "验证码已发送，请在 10 分钟内填写。");
     } catch (err) {
@@ -54,7 +63,6 @@ function AuthForm({ admin }: { admin: boolean }) {
     const input = new FormData(event.currentTarget);
     const password = String(input.get("password"));
     const address = email.trim();
-    const code = String(input.get("code") ?? "");
     setError("");
     setNotice("");
     if (!login && password !== input.get("confirm")) {
@@ -93,11 +101,16 @@ function AuthForm({ admin }: { admin: boolean }) {
       <label htmlFor="identity">{login ? (admin ? "管理员账号" : "邮箱或账号") : "邮箱"}</label>
       <input id="identity" type={login ? "text" : "email"} required maxLength={254}
         autoComplete={login ? "username" : "email"} placeholder={login ? "邮箱或已有账号" : "请输入邮箱地址"}
-        disabled={busy} value={email} onChange={e => setEmail(e.target.value)} />
+        disabled={busy} value={email} onChange={e => {
+          const next = e.target.value;
+          if (!login && next.trim().toLowerCase() !== email.trim().toLowerCase()) clearVerification();
+          setEmail(next);
+        }} />
       {!login && <>
         <label htmlFor="code">邮箱验证码</label>
         <div className="code-line">
           <input id="code" name="code" required inputMode="numeric" autoComplete="one-time-code"
+            value={code} onChange={e => setCode(e.target.value)} disabled={busy}
             maxLength={4} pattern="[0-9]{4}" placeholder="4 位数字" />
           <button type="button" disabled={busy || remaining > 0 || !email.trim()}
             onClick={event => {
@@ -126,6 +139,64 @@ function AuthForm({ admin }: { admin: boolean }) {
   );
 }
 
+function PasswordSettings({ username, email }: { username: string; email: string | null }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const input = new FormData(event.currentTarget);
+    const current = String(input.get("current"));
+    const next = String(input.get("password"));
+    if (next !== input.get("confirm")) {
+      setError("两次输入的密码不一致");
+      return;
+    }
+    if (current === next) {
+      setError("新密码不能与当前密码相同");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await changePassword(username, current, next);
+      setOpen(false);
+      setSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "修改失败，请稍后重试");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <div className="password-settings">
+    <button type="button" aria-expanded={open} disabled={busy} onClick={() => {
+      setOpen(!open); setError(""); setSaved(false);
+    }}>
+      <LockKeyhole size={17}/>修改密码<ChevronDown size={18}/>
+    </button>
+    {open && <form className="auth-form" onSubmit={submit} onChange={() => setError("")}>
+      <small>修改后，其他设备需要重新登录。</small>
+      <input hidden readOnly autoComplete="username" value={email ?? username}/>
+      <label htmlFor="current-password">当前密码</label>
+      <input id="current-password" name="current" type="password" autoComplete="current-password"
+        {...loginLimits} required disabled={busy}/>
+      <label htmlFor="new-password">新密码</label>
+      <input id="new-password" name="password" type="password" autoComplete="new-password"
+        {...newPasswordLimits} required disabled={busy} placeholder="8 至 64 个字符"/>
+      <label htmlFor="confirm-password">确认新密码</label>
+      <input id="confirm-password" name="confirm" type="password" autoComplete="new-password"
+        {...newPasswordLimits} required disabled={busy} placeholder="再输入一次新密码"/>
+      {error && <p role="alert">{error}</p>}
+      <button className="button primary" type="submit" disabled={busy}>{busy ? "正在修改…" : "确认修改"}</button>
+    </form>}
+    {saved && <p role="status">密码已修改，其他设备需要重新登录。</p>}
+  </div>;
+}
+
 export function Account({ admin = false, expanded = false }: { admin?: boolean; expanded?: boolean }) {
   const { data, error, mutate } = useViewer();
   const [busy, setBusy] = useState(false);
@@ -146,17 +217,25 @@ export function Account({ admin = false, expanded = false }: { admin?: boolean; 
   if (error) return <Retry onRetry={() => mutate()} />;
   if (!data) return <p role="status">正在读取账号…</p>;
   if (data.username) return (
-    <div className="account">
-      <span>{data.email || data.username}{admin && !data.admin && " · 此账号没有管理权限"}</span>
-      {(expanded || admin) && <small className="role-label">{data.admin ? "管理员" : "普通用户"}</small>}
-      {data.admin && !admin && <Link href="/admin">管理后台</Link>}
-      {expanded && <Link href="/games">去玩小游戏</Link>}
-      <button disabled={busy} onClick={logout}>退出登录</button>
-      {message && <span role="alert">{message}</span>}
-    </div>
+    <>
+      {expanded && data.nickname && <Profile key={data.username} username={data.username} email={data.email}
+        nickname={data.nickname} avatar={data.avatar_url} admin={data.admin}/>}
+      {expanded && <PasswordSettings key={"password-" + data.username} username={data.username} email={data.email}/>}
+      <div className="account">
+        {!expanded && <>
+          <Avatar username={data.username} src={data.avatar_url} size={38}/>
+          <span className="account-id">{data.email ?? data.username}<small>{data.nickname}</small></span>
+          {admin && !data.admin && <span>此账号没有管理权限</span>}
+          {admin && <Link href="/account">我的账号</Link>}
+        </>}
+        {data.admin && !admin && <Link href="/admin">管理后台</Link>}
+        {expanded && <Link href="/games">去玩小游戏</Link>}
+        <button disabled={busy} onClick={logout}>退出登录</button>
+        {message && <span role="alert">{message}</span>}
+      </div>
+    </>
   );
-  if (expanded || admin) return <AuthForm admin={admin} />;
-  return <div className="account"><details><summary>登录后跨设备收藏</summary><AuthForm admin={false} /></details></div>;
+  return <AuthForm admin={admin} />;
 }
 
 export function Retry({ onRetry }: { onRetry: () => void }) {
