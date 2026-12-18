@@ -15,11 +15,14 @@ from app.schemas import (
     CodeRequest,
     LoginData,
     RoleChange,
-    SongIn,
+    SongStatus,
+    SongWrite,
     VerifiedPassword,
     Viewer,
 )
 from app.services import accounts, covers, encore, verification
+from app.services.song_art import apply_song
+from app.services.song_csv import ImportSongs, export_songs, import_songs
 
 router = APIRouter(prefix="/api/v1")
 HEAD = ScriptDirectory.from_config(
@@ -142,21 +145,61 @@ Admin = Annotated[Account, Depends(require_admin)]
 SongKey = Annotated[str, Path(pattern=r"^[a-z0-9_-]{1,64}$")]
 
 
+@router.get("/admin/songs", dependencies=[Depends(require_admin)])
+def list_songs(db: DB) -> Catalog:
+    return catalog(db, include_drafts=True)
+
+
+@router.get("/admin/songs/export", dependencies=[Depends(require_admin)])
+def download_songs(db: DB, template: bool = False) -> dict[str, str]:
+    return {"content": export_songs(db, template)}
+
+
+@router.post("/admin/songs/import", dependencies=[Depends(require_admin)])
+def upload_songs(db: DB, data: ImportSongs) -> dict[str, int]:
+    return import_songs(db, data)
+
+
+@router.get("/songs/{song_id}/cover/{digest}")
+def song_cover(db: DB, request: Request, song_id: SongKey,
+               digest: Annotated[str, Path(pattern=r"^[a-f0-9]{64}$")]) -> Response:
+    song = db.get(Song, song_id)
+    if not song or song.cover_hash != digest:
+        raise HTTPException(404, "未找到封面")
+    if not song.published:
+        viewer = accounts.current(db, request)
+        if not viewer or not viewer.admin:
+            raise HTTPException(404, "未找到封面")
+    return Response(song.cover_data, media_type="image/webp")
+
+
 @router.post("/admin/songs", dependencies=[Depends(require_admin)], status_code=201)
-def add_song(db: DB, data: SongIn) -> dict[str, bool]:
-    db.add(Song(**data.model_dump()))
+def add_song(db: DB, data: SongWrite) -> dict[str, bool]:
+    song = Song(id=data.id)
+    apply_song(song, data)
+    db.add(song)
     db.commit()
     return {"created": True}
 
 
 @router.put("/admin/songs/{song_id}", dependencies=[Depends(require_admin)])
-def edit_song(db: DB, song_id: SongKey, data: SongIn) -> dict[str, bool]:
+def edit_song(db: DB, song_id: SongKey, data: SongWrite) -> dict[str, bool]:
     if song_id != data.id:
         raise HTTPException(400, "歌曲编号不可更改")
     song = db.get(Song, song_id, with_for_update=True)
     if not song:
         raise HTTPException(404, "歌曲已不存在")
-    for key, value in data.model_dump(exclude={"id"}).items():
+    apply_song(song, data)
+    db.commit()
+    return {"updated": True}
+
+
+@router.patch("/admin/songs/{song_id}", dependencies=[Depends(require_admin)])
+def change_song(db: DB, song_id: SongKey, data: SongStatus) -> dict[str, bool]:
+    song = db.get(Song, song_id, with_for_update=True)
+    if not song:
+        raise HTTPException(404, "歌曲已不存在")
+    for key, value in data.model_dump(exclude_none=True).items():
         setattr(song, key, value)
     db.commit()
     return {"updated": True}

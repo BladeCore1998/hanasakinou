@@ -7,7 +7,7 @@ from pwdlib import PasswordHash
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.models import Account, Favorite, Login
+from app.models import Account, Favorite, Login, Song
 from app.schemas import Credentials, LoginData, Viewer
 
 COOKIE = "hana_session"
@@ -97,7 +97,8 @@ def viewer(db: Session, account: Account | None) -> Viewer:
         return Viewer()
     favorites = db.scalars(
         select(Favorite.song_id)
-        .where(Favorite.account_id == account.id)
+        .join(Song)
+        .where(Favorite.account_id == account.id, Song.published)
         .order_by(Favorite.song_id)
     )
     return Viewer(

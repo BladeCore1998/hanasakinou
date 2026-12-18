@@ -6,7 +6,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
     <>
       <Header />
       <main>{children}</main>
-      <footer>© {site.romanName} <span>✦</span> {site.name}</footer>
+      <footer>© {site.romanName}</footer>
     </>
   );
 }

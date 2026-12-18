@@ -71,9 +71,22 @@ class SongIn(Payload):
     artist: Title
     language: Label
     cover: int = Field(ge=1, le=4)
+    position: int = Field(default=100, ge=0, le=999999)
+    pinned: bool = Field(default=False, strict=True)
+    published: bool = Field(default=True, strict=True)
     release_id: str | None = Field(
         default=None, pattern=r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
     )
+
+
+class SongWrite(SongIn):
+    # 省略保留已有图片，null 移除，字符串替换。
+    upload: str | None = Field(default=None, max_length=6990508)
+
+
+class SongStatus(Payload):
+    pinned: bool | None = Field(default=None, strict=True)
+    published: bool | None = Field(default=None, strict=True)
 
 
 class RoleChange(Payload):
@@ -82,6 +95,7 @@ class RoleChange(Payload):
 
 class SongOut(SongIn):
     demo: bool
+    cover_hash: str | None
 
 
 class Catalog(BaseModel):

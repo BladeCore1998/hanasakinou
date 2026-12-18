@@ -5,6 +5,7 @@ const text = z.string().min(1);
 const catalog = z.object({
   songs: z.array(z.object({
     id: text, title: text, artist: text, language: text,
+    position: z.number().int(), pinned: z.boolean(), published: z.boolean(), cover_hash: text.nullable(),
     cover: z.number().int().min(1).max(4), demo: z.boolean(), release_id: z.string().nullable().default(null),
   })),
 });
@@ -19,7 +20,8 @@ class ApiError extends Error {
 
 async function request<T>(path: string, schema: z.ZodType<T>, method = "GET", data?: object, user?: string) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), path === "auth/email-code" ? 20000 : 6000);
+  const timeout = setTimeout(() => controller.abort(), path.startsWith("admin/songs") ? 30000 :
+    path === "auth/email-code" ? 20000 : 6000);
   try {
     const response = await fetch("/api/v1/" + path, {
       method, cache: "no-store", signal: controller.signal, credentials: "same-origin",
@@ -31,7 +33,8 @@ async function request<T>(path: string, schema: z.ZodType<T>, method = "GET", da
     });
     const payload = await response.json().catch(() => null);
     if (!response.ok) {
-      const detail = response.status < 500 && typeof payload?.detail === "string" ? payload.detail : "服务暂不可用";
+      const detail = response.status < 500 && typeof payload?.detail === "string" ? payload.detail :
+        response.status === 413 ? "请求过大，请检查文件大小或服务器上传限制" : "服务暂不可用";
       throw new ApiError(response.status, detail);
     }
     const result = schema.safeParse(payload);
@@ -51,8 +54,19 @@ const readOptions = {
   shouldRetryOnError: (error: ApiError) => error.status >= 500,
 };
 export function useCatalog() {
-  return useSWR("catalog", () => request("catalog", catalog), readOptions);
+  return useSWR("catalog", () => request("catalog", catalog), {...readOptions, refreshInterval: 60000});
 }
+export function useManagedSongs(username: string) {
+  return useSWR(["admin/songs",username], () => request("admin/songs", catalog, "GET", undefined, username),
+    {...readOptions, shouldRetryOnError:false});
+}
+export const changeSong = (username: string, id: string, data: Partial<Pick<Song,"pinned"|"published">>) =>
+  request("admin/songs/" + encodeURIComponent(id), z.object({updated:z.literal(true)}), "PATCH", data, username);
+export const exportSongs = (username: string, template = false) =>
+  request("admin/songs/export?template=" + template, z.object({content:text}), "GET", undefined, username);
+export const importSongs = (username: string, content: string, preview: boolean, overwrite = false) =>
+  request("admin/songs/import", z.object({created:z.number(), updated:z.number(), published:z.number()}),
+    "POST", {content, preview, overwrite}, username);
 export function useViewer() {
   return useSWR("me", () => request("me", viewer), readOptions);
 }

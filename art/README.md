@@ -14,6 +14,14 @@
 
 侧背面是根据正面立绘补绘的视图，鞋款为新增设计。[无鞋初稿](hanasaki-nou/花咲浓-角色设定图.png)保留供对照。网站插画示例见[紫藤花素材](hanasaki-nou/wisteria/README.md)。
 
+### 花咲浓 · 原版主播签名
+
+[下载原版签名 PNG](hanasaki-nou/花咲浓-原版主播签名.png) · 1280 × 1280 · 300 dpi · 透明背景
+
+由项目方提供的原始文件，保留完整画布与透明通道。网页标题使用的字体与这份手写签名分别存放。
+
+<img src="hanasaki-nou/花咲浓-原版主播签名.png" alt="花咲浓原版手写签名，带花朵和蝴蝶结" width="320">
+
 ## 小花浓 · 直播间观众（DD）
 
 [草帽云签名版 · 3200 × 2160](hanasaki-nou/xiaohuanong/小花浓-直播间观众设定图.png) · [可编辑排版 SVG](hanasaki-nou/xiaohuanong/小花浓-直播间观众设定图.svg) · [角色故事与状态说明](hanasaki-nou/xiaohuanong/README.md)
@@ -23,3 +31,23 @@
 - 常态是戴草帽的奶白云朵，额前有桃色卷纹，脸颊有花形雀斑，两只小翅膀悬在身体两侧。正面看，紫花和薄荷绿叶在帽檐右侧。
 - 应援时挥动荧光棒，听歌时闭眼轻飘。想听返场时落下花雨，生气时变成雷云。
 - 左下角是主播花咲浓的手写签名。SVG 内嵌了签名原图，排版时可单独取用。
+
+## 网站标题字体
+
+网页使用本地 WOFF2 子集。字体与原始授权文件保存在 [front/public/fonts](../front/public/fonts/)。
+
+| 字体 | 使用范围 | 来源和授权 |
+| --- | --- | --- |
+| 花咲浓圆体字标 | 花、咲、浓三个专用字形 | [字形源文件](hanasaki-nou/wordmark.py) · [首页花结](../front/public/wisteria/wordmark-bow.svg) |
+| 资源圆体 CN Bold 0.990 | 中文标题、主导航 | [Resource Han Rounded](https://github.com/CyanoHao/Resource-Han-Rounded/releases/tag/v0.990) · [OFL](../front/public/fonts/rounded-cn-OFL.txt) |
+| Fredoka 2.001 | Official 和 Hanasaki Nou | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/fredoka) · [OFL](../front/public/fonts/fredoka-OFL.txt) |
+
+网站字标是独立绘制的三枚字形，与原版签名分开存放。安装 FontTools、Brotli 和 skia-pathops 后，在仓库根目录运行 `python art/hanasaki-nou/wordmark.py` 可重新生成字标字体。
+
+歌名、歌手、表单和说明文字使用系统字体。新增标题时，将新字补入下列字符集。在原始字体所在目录生成子集，再复制到网页字体目录。
+
+```sh
+python -m fontTools.subset ResourceHanRoundedCN-Bold.ttf --text="花咲浓管理后台歌单我的收藏账号网站检修中页面走丢了新增编辑曲批量导入出直播间首页小游戏找回密码圣诞返场中休息重新开始？成功！演谢幕图鉴排行榜登录挑战" --flavor=woff2 --output-file=rounded-cn.woff2
+python -m fontTools.varLib.instancer "Fredoka[wdth,wght].ttf" wght=630 wdth=100 --output=fredoka-630.ttf
+python -m fontTools.subset fredoka-630.ttf --text="OfficialHanasaki Nou" --flavor=woff2 --output-file=fredoka-brand.woff2
+```

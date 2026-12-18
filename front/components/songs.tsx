@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Heart, Shuffle, X } from "lucide-react";
+import { Check, Copy, Heart, Pin, Shuffle, X } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { saveFavorite, useCatalog, useViewer } from "@/services/api";
@@ -30,8 +30,9 @@ function readFavorites() {
   }
 }
 
-export function Songs({ mode = "all" }: { mode?: "preview" | "all" | "favorites" }) {
+export function Songs({ mode = "all" }: { mode?: "all" | "favorites" }) {
   const [query, setQuery] = useState("");
+  const [order, setOrder] = useState("default");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const catalog = useCatalog();
@@ -40,7 +41,6 @@ export function Songs({ mode = "all" }: { mode?: "preview" | "all" | "favorites"
   const username = viewer.data?.username;
   const saved = useSyncExternalStore(subscribe, readFavorites, () => "");
   const favorites = new Set(username ? viewer.data?.favorites : saved.split(",").filter(Boolean));
-  const preview = mode === "preview";
   const onlySaved = mode === "favorites";
   const [requested, setPage] = useState(1);
   const [pick, setPick] = useState("");
@@ -48,9 +48,12 @@ export function Songs({ mode = "all" }: { mode?: "preview" | "all" | "favorites"
   const toolbar = useRef<HTMLDivElement>(null);
   const filtered = (onlySaved && !viewer.data ? [] : songs).filter(song =>
     (!onlySaved || favorites.has(song.id)) && matches(song, query));
+  if (order === "title" || order === "artist") {
+    filtered.sort((a,b) => Number(b.pinned) - Number(a.pinned) || a[order].localeCompare(b[order], "zh-CN"));
+  }
   const page = pageOf(filtered.length, requested);
   const offset = (page - 1) * pageSize;
-  const visible = preview ? songs.slice(0,3) : filtered.slice(offset, offset + pageSize);
+  const visible = filtered.slice(offset, offset + pageSize);
   const chosen = filtered.find(song => song.id === pick);
 
   function draw() {
@@ -96,13 +99,19 @@ export function Songs({ mode = "all" }: { mode?: "preview" | "all" | "favorites"
   }
 
   return (
-    <Section name={onlySaved ? "favorites" : "songs"} preview={preview} demo={songs.some(song => song.demo)}>
-      {!preview && <div className="song-tools" ref={toolbar}>
+    <Section name={onlySaved ? "favorites" : "songs"} demo={songs.some(song => song.demo)}>
+      <div className="song-tools" ref={toolbar}>
         <SongSearch value={query} change={value => { setQuery(value); setPage(1); setPick(""); }} />
+        <select aria-label="歌曲排序" className="song-order" value={order}
+          onChange={event=>{setOrder(event.target.value);setPage(1);}}>
+          <option value="default">默认排序</option>
+          <option value="title">按歌名</option>
+          <option value="artist">按歌手</option>
+        </select>
         <button className="draw" disabled={!filtered.length} onClick={draw}>
           <Shuffle size={17} />{chosen && filtered.length > 1 ? "再抽一首" : "随机点歌"}
         </button>
-      </div>}
+      </div>
       {chosen && <div className="picked" aria-live="polite">
         <SongCover song={chosen} />
         <div className="pick-copy"><small>今天就听这首</small>
@@ -121,10 +130,10 @@ export function Songs({ mode = "all" }: { mode?: "preview" | "all" | "favorites"
       {!catalog.data && !catalog.error && <p role="status" className="empty">正在读取歌单…</p>}
       {error && <p role="alert">{error}</p>}
       <ul>
-        {visible.map(({ id, title, artist, language, cover, release_id }) => (
+        {visible.map(({ id, title, artist, language, cover, release_id, pinned, cover_hash }) => (
           <li className="song" key={id}>
-            <SongCover song={{cover, release_id}} />
-            <div><strong>{title}</strong><small>{artist}</small></div>
+            <SongCover song={{id, cover, release_id, cover_hash}} />
+            <div><strong>{title}</strong><small>{pinned && <span className="pinned"><Pin size={12}/>置顶</span>}{artist}</small></div>
             <span className="tag">{language}</span>
             <button disabled={busy || !viewer.data || !!viewer.error} aria-label={"收藏 " + title} aria-pressed={favorites.has(id)} onClick={() => toggle(id)}>
               <Heart size={20} fill={favorites.has(id) ? "currentColor" : "none"} />
@@ -132,10 +141,10 @@ export function Songs({ mode = "all" }: { mode?: "preview" | "all" | "favorites"
           </li>
         ))}
       </ul>
-      {!preview && <Pagination page={page} total={filtered.length} change={next => {
+      <Pagination page={page} total={filtered.length} change={next => {
         setPage(next);
         toolbar.current?.scrollIntoView({block:"nearest"});
-      }} />}
+      }} />
       {catalog.data && viewer.data && !visible.length && <p className="empty" role="status">
         {onlySaved && !query ? <>还没有收藏歌曲，<Link href="/songs">去逛逛歌单</Link></> : "没有找到歌曲"}
       </p>}

@@ -1,76 +1,164 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
+/* 品牌字标、导航和固定标题使用本地子集，歌名与用户输入使用系统字体。 */
+@font-face {
+  font-family: "Hanasaki Nou";
+  src: url(/fonts/hanasaki-nou.woff2) format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Rounded CN";
+  src: url(/fonts/rounded-cn.woff2) format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Fredoka";
+  src: url(/fonts/fredoka-brand.woff2) format("woff2");
+  font-weight: 630;
+  font-display: swap;
+}
 :root {
-  --pink: #ed6488;
-  --ink: #432f40;
-  --text: #625567;
-  --muted: #887884;
-  --line: #f5e8eb;
-  --paper: #fff8fa;
-  --serif: "Noto Serif SC", "Songti SC", "STSong", SimSun, serif;
+  --accent: #704692;
+  --primary: #7850a1;
+  --tint: #f4effa;
+  --ink: #412c53;
+  --text: #594968;
+  --muted: #735f7e;
+  --line: #eee7f6;
+  --field: #e4d9ef;
+  --paper: #f8f5fc;
+  --panel-shadow: 0 12px 48px #66407d10;
+  --button-shadow: 0 4px 12px #74509c24;
+  --banner: linear-gradient(90deg, #faf6ff 3%, #faf6ffcf 30%, transparent 64%),
+    url(/wisteria/hero.webp) center 37% / cover;
+  --display: "Rounded CN", "Yuanti SC", "Hiragino Maru Gothic ProN", var(--sans);
+  --sans: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  --page-title: 700 1.875rem/1.4 var(--display);
+  --section-title: 700 1.5rem/1.4 var(--display);
 }
 
 * { box-sizing: border-box; }
 body {
   margin: 0;
   background: var(--paper);
-  font: 15px/1.6 "PingFang SC", "Microsoft YaHei", sans-serif;
+  font: 1rem/1.65 var(--sans);
   color: var(--ink);
 }
+::selection { color: var(--ink); background: #e9d8fa; }
+input { accent-color: var(--primary); caret-color: var(--accent); }
+input::placeholder { color: var(--muted); }
+
+/* 只在站点外层绘制插画，游戏和状态页保留各自的全屏场景。 */
+body:has(> .site-header) {
+  --scenery: url(/wisteria/lakeside.webp);
+  --scene-opacity: .42;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+body:has(> .site-header) > main { flex: 1; }
+body:has(> .admin-page) {
+  --scenery: url(/wisteria/music-room.webp);
+  --scene-opacity: .34;
+}
+body:has(> .site-header, > .admin-page):not(:has(.encore))::before,
+body:has(> .site-header, > .admin-page):not(:has(.encore))::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--scene-opacity);
+  background: var(--scenery) left center / cover no-repeat;
+  mask-image: linear-gradient(to right, black 38%, transparent 58%);
+}
+body:has(> .site-header, > .admin-page):not(:has(.encore))::after {
+  background-position: right center;
+  mask-image: linear-gradient(to left, black 38%, transparent 58%);
+}
+@media (max-aspect-ratio: 1/1) {
+  body:has(> .site-header, > .admin-page):not(:has(.encore))::before {
+    background-position: left top;
+    background-size: auto min(100%, 95vw);
+    mask-image: linear-gradient(to bottom, black 18%, transparent min(70%, 95vw));
+  }
+  body:has(> .site-header, > .admin-page):not(:has(.encore))::after {
+    background-position: right bottom;
+    background-size: auto min(100%, 95vw);
+    mask-image: linear-gradient(to top, black 18%, transparent min(70%, 95vw));
+  }
+}
 a { color: inherit; text-decoration: none; }
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
 button { background: none; border: none; cursor: pointer; }
 h1, h2, p, ul { margin: 0; }
+h1, h2 { text-wrap: balance; }
+p { text-wrap: pretty; }
 ul { padding: 0; list-style: none; }
 a, button { transition: color .2s, transform .2s, box-shadow .2s; }
-:focus-visible { outline: 3px solid #ae427c; outline-offset: 4px; }
+:focus-visible { outline: 3px solid #8256b3; outline-offset: 4px; }
 .wrap { width: min(86%, 1160px); margin-inline: auto; }
 
 header { background: #fff; border-bottom: 1px solid var(--line); }
-.top, .brand, nav, .favorites, .button, .actions, .eyebrow, .roman,
-.section-title, .section-title a, li, .search, .about {
+.top, .brand, .top nav, .favorites, .button,
+.section-title, li, .search, .about {
   display: flex;
   align-items: center;
 }
 .top { height: 80px; justify-content: space-between; }
-.brand { gap: 9px; font: 800 24px/1.15 var(--serif); letter-spacing: .09em; }
+.brand { gap: 10px; font-size: 1.75rem; }
+.artist-name {
+  display: inline-block;
+  white-space: nowrap;
+  font: 700 1em/1.18 "Hanasaki Nou", var(--display);
+  color: #684695;
+  font-synthesis: none;
+}
+.artist-name > span {
+  display: inline-block;
+  position: relative;
+  margin-left: .25em;
+  font: 630 .59em/1 "Fredoka", var(--sans);
+  color: #97609b;
+}
 .site-avatar {
   flex-shrink: 0;
   border-radius: 50%;
   box-shadow: 0 0 0 1px white, 0 0 0 2px #e6d9fb, 0 3px 8px #8260af20;
 }
-.brand small, .roman, .en { display: block; text-transform: uppercase; }
-.brand small { font: bold 9px/1.5 Georgia, serif; letter-spacing: .15em; color: var(--pink); margin-top: 3px; }
-nav { gap: clamp(30px, 4vw, 66px); height: 100%; }
-nav a { position: relative; font-weight: 600; letter-spacing: .05em; }
-nav a[aria-current]::after {
+.top nav { height: 100%; }
+.top nav a { position: relative; font: 700 1rem/1.5 var(--display); color: #685378; }
+.top nav a[aria-current]::after {
   content: "";
   position: absolute;
   width: 22px;
   height: 3px;
   left: calc(50% - 11px);
   bottom: -10px;
-  background: var(--pink);
+  background: var(--accent);
   border-radius: 2px;
 }
-nav a:hover, nav a[aria-current], .section-title a:hover,
+.top nav a:hover, .top nav a[aria-current],
 .song button:hover, .song button[aria-pressed=true], .about a:not(.button), .empty a {
-  color: var(--pink);
+  color: var(--accent);
 }
 .favorites, .button {
-  border: 1px solid #f7b4c6;
-  border-radius: 40px;
-  color: #df5279;
+  border: 1px solid var(--field);
+  border-radius: 13px;
+  color: var(--accent);
   background: #ffffffed;
   font-weight: 600;
   justify-content: center;
   gap: 9px;
 }
-.favorites { font-size: 14px; padding: 8px 19px; background: #fff6f8; border-color: #ffd4df; }
+.favorites { font-size: 14px; padding: 8px 19px; background: var(--tint); border-color: var(--field); }
+.favorites[aria-current] { color: white; background: var(--primary); border-color: var(--primary); }
 .favorites[aria-current] svg { fill: currentColor; }
 .button { width: 148px; height: 48px; letter-spacing: .04em; }
-.primary { background: linear-gradient(115deg,#ff8ba5,#ee5e88); color: white; border: 0; box-shadow: 0 7px 19px #f56c913b; }
-.button:hover, .favorites:hover { transform: translateY(-2px); box-shadow: 0 7px 19px #f56c913b; }
+.primary { background: var(--primary); color: white; border: 0; box-shadow: var(--button-shadow); }
+.button:hover, .favorites:hover { transform: translateY(-2px); box-shadow: var(--button-shadow); }
 
 .hero {
   position: relative;
@@ -79,79 +167,118 @@ nav a:hover, nav a[aria-current], .section-title a:hover,
   background: #fff url(/wisteria/hero.webp) center 32% / cover no-repeat;
   height: clamp(460px, 39.5vw, 690px);
 }
-.intro { width: max-content; margin: 0 0 2% 3%; }
-.eyebrow {
-  color: #dc5579;
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: .22em;
-  gap: 10px;
-}
+.intro { width: fit-content; margin: 0 0 2% 3%; }
 .intro h1 {
-  font: 800 clamp(72px, 7vw, 108px)/1.28 var(--serif);
-  letter-spacing: .06em;
-  position: relative;
+  font: 700 clamp(4.25rem, 7.35vw, 7rem)/1.18 var(--display);
   width: max-content;
-  margin: 11px 0 0 -.05em;
-  color: #472d43;
+  margin-left: -.06em;
+  color: var(--ink);
 }
-.intro h1::after {
-  content: "✦";
+.intro .artist-name {
+  color: #7850a6;
+  letter-spacing: .025em;
+  -webkit-text-stroke: .095em white;
+  paint-order: stroke fill;
+  filter: drop-shadow(0 .035em 0 #c5a7e5) drop-shadow(0 .05em .06em #794b9b21);
+}
+.intro .artist-name > span {
+  margin-left: .12em;
+  font-size: .405em;
+  color: #b9578d;
+  letter-spacing: 0;
+  -webkit-text-stroke-width: .2em;
+  paint-order: stroke fill;
+}
+.intro .artist-name > span::before {
+  content: "";
   position: absolute;
-  font: 400 .3em/1 Georgia, serif;
-  right: -.74em;
-  top: .04em;
-  color: #fa86a2;
-  text-shadow: .56em .65em 0 #ffc3ce;
+  width: 1.54em;
+  height: 1.04em;
+  left: .04em;
+  bottom: 1.04em;
+  background: url(/wisteria/wordmark-bow.svg) center / contain no-repeat;
+  transform: rotate(10deg);
 }
 .roman {
-  color: #e65d84;
-  font: 600 clamp(14px, 1.26vw, 20px) Georgia, serif;
-  letter-spacing: .35em;
-  display: flex;
-  gap: 14px;
-  margin-top: 10px;
+  margin-top: 14px;
+  font: 630 1.25rem/1.25 "Fredoka", var(--sans);
+  letter-spacing: .025em;
+  color: var(--accent);
 }
-.roman::after { content: ""; width: 4em; height: 1px; background: #f3a5ba; }
-.intro p { margin: 26px 0 32px; letter-spacing: .09em; color: var(--text); font-size: clamp(16px,1.26vw,20px); }
-.actions { gap: 16px; }
+.intro p { margin-top: 24px; color: var(--text); font-size: clamp(1rem,1.26vw,1.1875rem); }
 .wave { position: absolute; bottom: -1px; left: 0; width: 100%; height: 7%; color: var(--paper); }
 
-.featured-songs { padding-top: 24px; }
-.featured-songs ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
-.featured-songs .song + .song { border-top: none; }
-.intro h1 em {
-  display: inline-block;
-  font: italic 500 .39em Georgia, serif;
-  letter-spacing: -.04em;
-  color: #8961af;
-  margin-left: .12em;
+.hero::after {
+  content: ""; position: absolute; inset: 100% 0 auto; height: 56px;
+  background: linear-gradient(var(--paper), transparent); pointer-events: none;
 }
-.single { width: min(90%, 800px); margin: 55px auto; }
+.home-cards {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(12px, 1.75vw, 24px);
+  margin-block: 8px 16px;
+}
+.songs-card { --art: url(/wisteria/record.webp); --wash: #e5d4ff66; --title: #673e91; }
+.games-card { --art: url(/wisteria/gamepad.webp); --wash: #cde6ff66; --title: #4e5191; }
+.live-card { --art: url(/wisteria/live.webp); --wash: #ffd5e966; --title: #913f70; }
+.home-card {
+  --surface: #ffffffb3;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px 42% 20px clamp(20px, 2.25vw, 36px);
+  min-height: clamp(132px, 11vw, 164px);
+  border: 1px solid #ffffffd9;
+  border-radius: 24px;
+  background: linear-gradient(115deg, var(--surface) 12%, var(--wash));
+  box-shadow: 0 6px 20px #64488912;
+}
+.home-card::before {
+  content: "";
+  position: absolute;
+  inset: 10% 5% 10% auto;
+  width: 38%;
+  background: var(--art) center / contain no-repeat;
+  filter: drop-shadow(0 5px 5px #69468624);
+}
+.home-card span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--title);
+  font: 700 clamp(1.375rem, 2vw, 1.875rem)/1.3 var(--display);
+}
+.home-card svg { width: .8em; height: .8em; }
+.home-card small { font-size: .9375rem; color: var(--text); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .home-card:hover { transform: translateY(-4px); box-shadow: 0 12px 28px #64488926; }
+}
+.single { width: min(90%, 860px); margin: 46px auto 24px; }
 .panel {
   padding: 24px 30px 12px;
   background: white;
-  border: 1px solid #f8e8ee;
+  border: 1px solid var(--line);
   border-radius: 23px;
-  box-shadow: 0 6px 26px #94325008;
+  box-shadow: var(--panel-shadow);
 }
-.section-title { gap: 10px; color: var(--pink); margin-bottom: 9px; }
-.section-title :is(h2,h1) { font-size: 21px; letter-spacing: .04em; color: var(--ink); }
-.en { font: 12px Georgia, serif; letter-spacing: .12em; color: #ac8e9c; padding-top: 5px; }
-.section-title small { font-size: 11px; font-weight: 400; color: var(--muted); padding: 0 5px; border: 1px solid var(--line); border-radius: 6px; }
-.section-title a { gap: 5px; color: var(--muted); font-size: 13px; margin-left: auto; }
+.section-title { gap: 10px; color: var(--accent); margin-bottom: 9px; }
+.section-title :is(h2,h1) { font: var(--section-title); color: var(--ink); }
+.section-title small { font-size: 12px; font-weight: 400; color: var(--muted); padding: 0 5px; border: 1px solid var(--field); border-radius: 6px; background: #ffffffbf; }
 li { min-height: 82px; gap: 16px; }
 li + li { border-top: 1px solid var(--line); }
-li strong { display: block; font-weight: 600; font-size: 16px; }
-li small { display: flex; gap: 5px; color: var(--muted); font-size: 13px; font-weight: 400; margin-top: 2px; }
-.tag { margin-left: auto; border-radius: 7px; font-size: 12px; color: var(--muted); padding: 3px 10px; background: #f9f6f8; white-space: nowrap; }
+li strong { display: block; font-size: 1rem; font-weight: 600; line-height: 1.5; }
+li small { display: flex; gap: 5px; color: var(--muted); font-size: .875rem; font-weight: 400; margin-top: 3px; }
+.tag { margin-left: auto; border-radius: 7px; font-size: 12px; color: var(--muted); padding: 3px 10px; background: var(--tint); white-space: nowrap; }
 .cover { width: 50px; height: 50px; flex-shrink: 0; border-radius: 10px; background: url(/wisteria/covers.webp) 0 0 / 200%; }
 .cover-2 { background-position: right top; }
 .cover-3 { background-position: left bottom; }
 .cover-4 { background-position: right bottom; }
-.song button { color: #b9a6af; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; }
-.search { gap: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 12px; padding: 9px 16px; margin: 20px 0 8px; }
-.search:focus-within { border-color: var(--pink); }
+.song button { color: #937aa9; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; }
+.search { gap: 10px; color: var(--muted); border: 1px solid var(--field); border-radius: 12px; padding: 9px 16px; margin: 20px 0 8px; }
+.search:focus-within { border-color: var(--accent); }
 input[type=search] { border: 0; outline: none; width: 100%; color: var(--ink); }
 .hint, .empty, footer { color: var(--muted); font-size: 14px; }
 .empty { text-align: center; padding: 44px 0; }
@@ -160,7 +287,8 @@ input[type=search] { border: 0; outline: none; width: 100%; color: var(--ink); }
   gap: 32px;
   background: white url(/wisteria/vine.webp) 6px 6px / 125px auto no-repeat;
 }
-.about p { margin: 16px 0; color: var(--text); }
+.about h1 { font: var(--page-title); }
+.about p { margin: 14px 0; max-width: 65ch; line-height: 1.85; color: var(--text); }
 .portrait, .account-portrait {
   aspect-ratio: 1;
   border-radius: 50%;
@@ -168,63 +296,68 @@ input[type=search] { border: 0; outline: none; width: 100%; color: var(--ink); }
   box-shadow: 0 0 0 3px white, 0 0 0 4px #e6d9fb, 0 6px 20px #8260af25;
 }
 .portrait { width: 200px; flex-shrink: 0; }
-footer { text-align: center; padding: 36px 0; font-size: 13px; }
-footer span { color: var(--pink); margin: 0 8px; }
+footer { text-align: center; padding: 28px 0; font-size: 13px; color: var(--text); text-shadow: 0 1px 3px white; }
 
 @media (max-width: 1000px) {
   .wrap { width: 92%; }
-  .featured-songs { padding-top: 14px; }
-  .featured-songs ul { display: block; }
-  .featured-songs .song + .song { border-top: 1px solid var(--line); }
+  .home-card { padding-left: 16px; min-height: 116px; }
+  .home-card small { font-size: .8125rem; }
   .panel { padding: 20px 18px 10px; }
   li { gap: 10px; }
-  li strong { font-size: 14px; }
+  li strong { font-size: .9375rem; }
+  li small { font-size: .8125rem; }
   .hero { background-position: 54% center; }
   .intro { margin-left: 1%; }
 }
 
 @media (max-width: 760px) {
+  :root { --page-title: 700 1.5rem/1.4 var(--display); --section-title: 700 1.3125rem/1.4 var(--display); }
   .top { height: auto; flex-wrap: wrap; padding-top: 10px; }
-  .brand { font-size: 20px; gap: 5px; }
+  .brand { font-size: 1.5rem; gap: 6px; }
   .brand img { width: 40px; height: 40px; }
-  .brand small { font-size: 8px; }
   .favorites { font-size: 13px; padding: 6px 12px; gap: 5px; }
-  nav { order: 3; width: 100%; height: 50px; justify-content: space-around; gap: 0; font-size: 14px; }
   .single { width: 92%; margin: 24px auto; }
   .hero { height: 380px; background-position: 55% center; }
-  .intro h1 { font-size: 57px; }
-  .intro p { font-size: 14px; margin: 20px 0; }
-  .actions { gap: 10px; }
+  .intro h1 { font-size: 3.75rem; }
+  .intro p { font-size: .9375rem; margin-top: 20px; }
+  .home-cards { gap: clamp(8px, 2vw, 12px); margin-bottom: 0; }
+  .home-card {
+    padding: 8px 2px 16px;
+    align-items: center;
+    gap: 4px;
+    border-radius: 18px;
+    background: linear-gradient(165deg, var(--wash), var(--surface) 90%);
+  }
+  .home-card::before { position: static; width: 78%; height: clamp(76px, 23vw, 120px); }
+  .home-card span { gap: 4px; font-size: clamp(1rem, 4.6vw, 1.3125rem); }
+  .home-card small { display: none; }
   .button { width: 122px; height: 42px; font-size: 14px; gap: 6px; }
   .section-title { gap: 7px; }
-  .section-title :is(h2,h1) { font-size: 19px; }
-  .section-title a { font-size: 12px; }
   .about { flex-direction: column; gap: 16px; padding: 25px; }
-  .about h1 { text-align: center; font-size: clamp(21px, 6vw, 28px); }
+  .about h1 { text-align: center; }
   .tag { padding: 2px 6px; }
 }
 
 @media (max-width: 600px) {
   .hero {
-    background: linear-gradient(180deg, transparent 38%, #fffbfc 65%, var(--paper)),
-      url(/wisteria/hero.webp) 91% top / auto 64% no-repeat;
+    background: linear-gradient(180deg, transparent 44%, #fbf9ff 74%, var(--paper)),
+      url(/wisteria/hero.webp) 91% top / auto 74% no-repeat;
     align-items: end;
-    height: clamp(510px, 116vw, 580px);
+    height: clamp(420px, 115vw, 550px);
   }
   .intro { margin: 0 auto 12px; text-align: center; }
-  .eyebrow, .wave, .roman::after { display: none; }
-  .intro h1 { margin: 0 auto; font-size: clamp(49px, 14vw, 60px); }
-  .roman { justify-content: center; margin: 6px 0 0; font-size: 12px; }
-  .intro p { margin: 12px 0 18px; }
-  .actions { gap: 14px; }
+  .wave { display: none; }
+  .intro h1 { margin: 0 auto; font-size: min(16.5vw, 4.25rem); }
+  .roman { margin-top: 10px; font-size: 1.0625rem; }
+  .intro p { margin-top: 12px; }
   .button { width: 132px; }
   .cover { width: 44px; height: 44px; }
   li { min-height: 75px; }
 }
 
 .account, .login-fields { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
-.account summary, .retry button, .account a, .account button:not(.primary) { cursor: pointer; color: #bf3664; padding: 0; }
-.login-fields input { border: 1px solid #ebd6df; border-radius: 12px; padding: 10px; width: min(100%, 200px); }
+.account summary, .retry button, .account a, .account button:not(.primary) { cursor: pointer; color: var(--accent); padding: 0; }
+.login-fields input { border: 1px solid var(--field); border-radius: 12px; padding: 10px; width: min(100%, 200px); }
 .login-fields .button { width: 88px; height: 42px; }
 button:disabled { opacity: .55; cursor: wait; }
 .retry { padding: 18px 0; }

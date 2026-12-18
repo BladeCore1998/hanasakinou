@@ -4,7 +4,10 @@
 
 | 原图 | 网页文件 | 使用位置 |
 | --- | --- | --- |
-| [hero.png](hero.png) · 1998 × 787 | [hero.webp](../../../front/public/wisteria/hero.webp) | 首页。人脸中心约在横向 71% 处，左侧留给标题和按钮 |
+| [hero.png](hero.png) · 1998 × 787 | [hero.webp](../../../front/public/wisteria/hero.webp) | 首页。人脸中心约在横向 71% 处，左侧留给标题和问候语 |
+| [record.png](record.png) · 1254 × 1254 | [record.webp](../../../front/public/wisteria/record.webp) | 首页歌单卡片，紫藤唱片与金色音符 |
+| [gamepad.png](gamepad.png) · 1254 × 1254 | [gamepad.webp](../../../front/public/wisteria/gamepad.webp) | 首页小游戏卡片，羽翼手柄与宝石按键 |
+| [live.png](live.png) · 1254 × 1254 | [live.webp](../../../front/public/wisteria/live.webp) | 首页直播间卡片，粉色小电视与心形荧幕 |
 | [avatar.png](avatar.png) · 1254 × 1254 | [avatar.webp](../../../front/public/wisteria/avatar.webp) | 旧版闭眼头像，留作备选 |
 | [nou-portrait.png](nou-portrait.png) | [nou-portrait.webp](../../../front/public/wisteria/nou-portrait.webp) | 关于我和账号页。根据 B 站原头像和本站紫藤插画重绘，网页使用 600 × 600 的圆形裁切 |
 | [nou-portrait.png](nou-portrait.png) | [icon.png](../../../front/app/icon.png) · [favicon.ico](../../../front/app/favicon.ico) | 同一幅日系插画的面部特写，用于导航左上角、检修页、404 和浏览器标签页。原稿左上角起算，在 (144, 64) 取 1024 像素正方形并导出圆形透明图标。 |
@@ -14,8 +17,38 @@
 | [maintenance.png](maintenance.png) · 1536 × 1024 | [maintenance.webp](../../../front/public/wisteria/maintenance.webp) | 网站检修中。小花浓帮花咲浓递螺丝 |
 | [not-found.png](not-found.png) · 1536 × 1024 | [not-found.webp](../../../front/public/wisteria/not-found.webp) | 404。花咲浓和小花浓在路牌下查看地图 |
 | [admin.png](admin.png) · 1254 × 1254 | [admin.webp](../../../front/public/wisteria/admin.webp) · 1024 × 1024 | 管理后台登录与找回密码。花咲浓和小花浓在紫藤花窗前整理歌单 |
+| [lakeside.png](lakeside.png) · 1672 × 941 | [lakeside.webp](../../../front/public/wisteria/lakeside.webp) | 用户端的紫藤湖畔，背景不透明度 42% |
+| [music-room.png](music-room.png) · 1672 × 941 | [music-room.webp](../../../front/public/wisteria/music-room.webp) | 管理端的黄昏琴房，背景不透明度 34% |
 
 ## 生成提示词
+
+### 首页入口插画
+
+用内置 ImageGen 分别生成透明底 PNG，每次将通用描述与对应的单张描述拼接。网页版本保留透明通道，以 WebP 质量 90 导出为 384 × 384。卡片底色由 CSS 单独控制，文字和插画不随底色淡化。
+
+**通用描述**
+
+One single beautifully painted original collectible object from the Wisteria Atelier series, for an elegant and cute Japanese anime singer's website. A real transparent background with clean alpha. Square composition, centered subject fully in frame occupying 90 percent of canvas. Strictly an isolated small icon illustration. Art direction: exquisite hand-painted anime fantasy inventory item, jewel-like and delicate, pearlescent highlights, fine colored violet linework, luminous watercolor washes and precisely controlled cel shading, refracted light and small glints, medium contrast saturated focal colors with deep violet edges so it reads clearly on pale backgrounds. Pearl white, lilac, tiny warm champagne-gold metal trims. Enchanting ribbons, little wisteria blossoms. Aim for a strong instantly recognizable silhouette at 96px. Same coherent material vocabulary on the entire object. A sophisticated confection. No typography or letters, no numbers, no words, no brand logos, no people, no sticker outline, no tile shape, no backdrop, no vignette, no border, no grounding or shadow, no text of any kind. No 3D render.
+
+**record.png**
+
+Music icon: one magical translucent purple vinyl record floating almost face-on, showing a complete deep amethyst and lilac circle with shimmering concentric grooves, iridescent rainbow light fan gleams and a pearl pink round label in the exact center with tiny gold-outlined spindle hole. One clearly readable big polished warm gold beamed pair of musical notes slightly overlaps the top right of the record. Tie a luxurious fluttering short pale lavender silk ribbon bow adorned with a blue faceted butterfly brooch and a few wisteria blossoms to the lower left edge. Keep the round disc boldly visible.
+
+**gamepad.png**
+
+Gaming icon: a single chubby winged console gamepad tilted playfully 10 degrees clockwise. Front view. Wide clear unmistakable two-grip shape with short rounded handles. White & pastel icy sky blue glossy controller shell with thin gold inlaid edging, deep periwinkle chunky plus-shaped D-pad on left and four large jewel buttons in pink, gold, blue and violet arranged in a diamond on right. A tiny gold-edged lavender heart button at center. Little white angel wings flare upwards from the two shoulder edges. A small periwinkle satin bow and one sprig of lilac wisteria adorn the top of the controller. No cable, no joystick stalks, keep the focus on the gamepad.
+
+**live.png**
+
+Livestream icon: a single charming vintage miniature pink TV, floating tilted 8 degrees counter-clockwise, almost straight-on with just the right side visible, two short gold V antennas with round pearl tips, two tiny feet, beautiful rose pink enamel shell, ivory trim with fine champagne gold details. Plump rectangular rounded screen is a luminous deep violet to lilac glass window with a SINGLE big glowing pearly pink heart centered on the glass. Two round gold tuner knobs on the right. At the upper left corner of the case place a small lavender satin bow with a butterfly brooch and a few trailing tiny wisteria blossoms. Keep focus on the unmistakable television silhouette and large heart.
+
+### lakeside.png 与 music-room.png
+
+两张背景由内置 ImageGen 生成，网页版本以 WebP 质量 85 编码。透明度由 CSS 控制，保留原图色彩。
+
+Wide landscape 16:9 illustration, an original Japanese anime background painting for an elegant virtual singer's light lavender website. Daytime wisteria garden by a silver lake. Highly refined delicate translucent watercolor and softly luminous light-novel key-visual quality. Dramatic clusters of hanging lilac wisteria, periwinkle blossoms and soft sage leaves drape elegantly from the top-left and upper-right corners close to the viewer, receding into an airy sunlit pearl-white mist at center. A small luminous outlined lavender butterfly floats at the far left edge (10% across, 46% down) and a second one above a cluster of detailed violet hydrangeas and white daisies at the lower right edge. Scattered drifting petals. A hint of distant mountains, sun sparkles reflected in water at bottom. Keep middle 60 percent quiet, pale, almost white for readability. Richer soft lilac, sky blue and rose hues at very edges. A full bleed wallpaper with no human figures, no writing, no symbols, no text, no UI, no frames. No shadows over center. Soft morning light, detailed clean lines, charming and serene.
+
+Wide landscape 16:9 wallpaper for the admin side of an elegant virtual singer's lilac website. Meticulously painted delicate Japanese anime illustration in a gentle watercolor style. An airy pearl-white music room at twilight, decorated with luminous lilac wisteria growing around a tall arched conservatory window at the far left. At bottom left a beautifully rendered grand piano extending out of frame, its recognizable curved edge and a few black and ivory keys are confined to the leftmost 20 percent, surrounded by wisteria florets. Full-height sheer gauze curtains and a suspended ornate gold celestial mobile of fine threads, tiny glass stars, a crescent moon and faceted lilac crystal drops at far right. Lavender violet and periwinkle blue with very fine champagne gold highlights. A soft shimmering evening sky with pearly clouds seen through glass on either side. The middle 60 percent is a pale quiet near-white mist, luminous and empty. Full bleed, keep all eye-catching detail on extreme left and right. Delicate, light, refined magical music atelier. No people, no lettering, no text, no logos, no frames, no UI.
 
 ### admin.png
 

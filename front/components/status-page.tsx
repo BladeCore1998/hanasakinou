@@ -1,7 +1,7 @@
 import { House } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { site } from "@/lib/content";
+import { ArtistName } from "./artist-name";
 import { LiveLink } from "./live-link";
 import styles from "./status-page.module.css";
 
@@ -21,7 +21,7 @@ export function StatusPage({ kind }: { kind: "maintenance" | "not-found" }) {
       <div className={styles.copy}>
         <div className={styles.signature}>
           <Image className="site-avatar" src="/icon.png" alt="" width={38} height={38} unoptimized />
-          <span>{site.name}<small>{site.romanName}</small></span>
+          <ArtistName />
         </div>
         <h1>{maintenance ? "网站检修中" : "页面走丢了"}</h1>
         <p>{maintenance ? "网站还没完工，先来直播间听首歌吧！" : "小花浓翻遍了地图，也没找到这一页。"}</p>

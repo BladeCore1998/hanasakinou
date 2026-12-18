@@ -3,6 +3,23 @@
   margin-left: 8px; font-size: 14px; font-weight: 600; letter-spacing: .04em; color: #8356a2;
 }
 .about-link:hover { text-decoration: underline; }
+.single .section-title {
+  min-height: 140px;
+  margin: -24px -30px 22px;
+  padding: 18px 30px;
+  background: var(--banner);
+  border-radius: 22px 22px 0 0;
+}
+.single .section-title h1 { font: var(--page-title); }
+.song button[aria-pressed=true] { color: #ad4479; }
+@media (max-width: 1000px) {
+  .single .section-title { margin: -20px -18px 18px; padding-inline: 18px; }
+}
+@media (max-width: 600px) {
+  .single .section-title { min-height: 110px; gap: 3px 6px; }
+  .single .section-title svg { width: 18px; }
+  .single .section-title small { font-size: .75rem; }
+}
 .role-label { padding: 3px 9px; border-radius: 8px; background: #f3eeff; font-size: 12px; color: #71449c; }
 .cover { display: block; overflow: hidden; }
 .cover img { width: 100%; height: 100%; object-fit: cover; }
@@ -11,32 +28,45 @@
 .song-tools .search { flex: 1; margin: 0; min-width: 0; height: 44px; }
 .song-tools input { min-width: 0; }
 .draw, .manager .solid {
-  background: linear-gradient(115deg,#f881a1,#e85783); color: white; border-radius: 13px;
+  background: var(--primary); color: white; border-radius: 13px;
   font-size: 14px; font-weight: 600; padding: 0 18px; height: 44px; gap: 8px;
-  box-shadow: 0 4px 12px #f56c9129; white-space: nowrap;
+  box-shadow: var(--button-shadow); white-space: nowrap;
 }
 .draw:hover, .manager .solid:hover { filter: brightness(.96); }
 .draw:disabled, .pager button:disabled { cursor: default; }
 .picked {
   gap: 13px; padding: 16px; margin: 14px 0 6px; border-radius: 17px;
-  background: linear-gradient(105deg,#fff0f6,#f6f2ff);
+  background: linear-gradient(105deg,#f2ebfd,#f6f2ff);
 }
 .pick-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .pick-copy strong { user-select: all; }
-.pick-copy small { display: block; color: #945383; margin-block: 2px; }
-.picked button { color: #914b82; gap: 5px; white-space: nowrap; padding: 7px 4px; font-size: 14px; }
+.pick-copy small { display: block; color: var(--muted); margin-block: 2px; }
+.picked button { color: var(--accent); gap: 5px; white-space: nowrap; padding: 7px 4px; font-size: 14px; }
 .picked button:first-of-type { border-radius: 9px; padding-inline: 12px; background: white; }
 .song button { flex-shrink: 0; }
+.pinned { display: inline-flex; align-items: center; gap: 2px; color: #704997; font-weight: 600; white-space: nowrap; }
+.song small { flex-wrap: wrap; }
+.song .tag { max-width: 30%; white-space: normal; overflow-wrap: anywhere; }
+.song-order {
+  font: inherit; font-size: 14px; color: #654184; background: #faf7ff;
+  border: 1px solid var(--field); border-radius: 12px; height: 44px; padding: 0 9px;
+}
+@media (max-width: 500px) {
+  .song-tools:has(.song-order) { display: grid; grid-template-columns: 1fr 1fr; }
+  .song-tools:has(.song-order) .search { grid-column: 1 / -1; }
+  .song-tools:has(.song-order) .draw { justify-content: center; }
+}
 .pager {
   justify-content: center; gap: 6px; padding: 15px 0 6px;
-  border-top: 1px solid var(--line); color: #866f82; font-size: 13px; flex-wrap: wrap;
+  border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; flex-wrap: wrap;
 }
+.pager { font-variant-numeric: tabular-nums; }
 .pager span:first-child { margin-right: auto; }
 .pager button {
   height: 32px; min-width: 32px; justify-content: center; border-radius: 9px; padding: 0 5px;
 }
-.pager button:hover:not(:disabled) { background: #fff1f6; }
-.pager button[aria-current="page"] { background: #fff0f5; color: #bc3865; font-weight: bold; }
+.pager button:hover:not(:disabled,[aria-current=page]) { background: var(--tint); }
+.pager button[aria-current="page"] { background: var(--primary); color: white; font-weight: bold; }
 .pager button:disabled { opacity: .35; }
 @media (max-width: 560px) {
   .song-tools { gap: 8px; }
@@ -53,5 +83,5 @@
 @media (max-width: 360px) {
   .song-tools .search svg { display: none; }
   .intro .about-link { font-size: 13px; margin-left: 2px; }
-  .intro p { letter-spacing: 0; }
+  .intro p { font-size: .875rem; }
 }

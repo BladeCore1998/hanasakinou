@@ -22,7 +22,7 @@
 }
 .enc-home {width:min(100%,435px)}
 .enc-logo p {font:600 13px Georgia; letter-spacing:.19em; color:#ffe6af}
-.encore h1 {font:800 clamp(25px,7.6vw,44px)/1.5 var(--serif); margin:4px 0; letter-spacing:.035em}
+.encore h1 {font:700 clamp(25px,7.6vw,44px)/1.5 var(--display); margin:4px 0; letter-spacing:.035em}
 .enc-art {position:relative; height:clamp(138px,28svh,284px); margin:10px auto -16px; aspect-ratio:1.54; max-width:100%}
 .ornament {
   display:block; aspect-ratio:1; border-radius:50%;
@@ -50,7 +50,7 @@
 .enc-panel {
   position:relative; width:min(100%,458px); border-radius:26px; padding:26px 20px 20px; overflow-wrap:anywhere;
 }
-.enc-panel h2,.curtain h2 {font:800 25px/1.5 var(--serif);margin-bottom:10px}
+.enc-panel h2,.curtain h2 {font:700 25px/1.5 var(--display);margin-bottom:10px}
 .enc-panel > p {max-width:24em; margin:0 auto 10px; font-size:14px; text-wrap:balance}
 .enc-home label {display:block;font-weight:700;margin:12px 0 5px}
 .enc-home input {border-radius:12px;padding:7px 12px;border:1px solid #d3bddf;width:60%;min-width:0}

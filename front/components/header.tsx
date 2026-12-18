@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useViewer } from "@/services/api";
 import { site } from "@/lib/content";
+import { ArtistName } from "./artist-name";
 
 const pages = [["/", "首页"], ["/songs", "歌单"], ["/games", "小游戏"]];
 
@@ -14,11 +15,11 @@ export function Header() {
   const { data } = useViewer();
 
   return (
-    <header>
+    <header className="site-header">
       <div className="wrap top">
-        <Link href="/" className="brand">
+        <Link href="/" className="brand" aria-label={site.name}>
           <Image className="site-avatar" src="/icon.png" alt="" width={50} height={50} unoptimized />
-          <span>{site.name}<small>{site.romanName}</small></span>
+          <ArtistName />
         </Link>
         <nav aria-label="主导航">
           {pages.map(([href, title]) => (

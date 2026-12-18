@@ -50,7 +50,9 @@ def test_song_edit_cover_delete(client):
     assert client.put(url, json=SONG | {"id": "another"}).status_code == 400
     updated = SONG | {"title": "改名", "release_id": RELEASE}
     assert client.put(url, json=updated).status_code == 200
-    assert client.get(API + "/catalog").json()["songs"][-1] == updated | {"demo": False}
+    assert client.get(API + "/catalog").json()["songs"][-1] == updated | {
+        "demo": False, "pinned": False, "published": True, "position": 100, "cover_hash": None
+    }
     assert client.put(API + "/favorites/new-song").json()["favorites"] == ["new-song"]
     assert client.delete(url).status_code == 200
     assert client.get(API + "/me").json()["favorites"] == []

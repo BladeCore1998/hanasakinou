@@ -10,17 +10,18 @@ for (const [width, height] of [[1440, 950], [390, 844], [768, 1024]]) {
     await expect(page.getByRole("heading", { name: site.name })).toBeVisible();
     await expect(page).toHaveTitle(/花咲浓Official/);
     await expect(page.locator("h1")).toHaveText("花咲浓Official");
-    await expect(page.getByText(/直播日程/)).toHaveCount(0);
-    const links = page.getByRole("link", { name: /直播间/ });
-    await expect(links).toHaveCount(1);
+    await expect(page.getByText(/直播日程|虚拟主播/)).toHaveCount(0);
+    const cards = page.getByRole("navigation", { name: "首页入口" });
+    await expect(cards.getByRole("link")).toHaveCount(3);
+    await expect(cards.getByRole("link", { name: /歌单/ })).toHaveAttribute("href", "/songs");
+    await expect(cards.getByRole("link", { name: /小游戏/ })).toHaveAttribute("href", "/games");
+    const live = cards.getByRole("link", { name: /直播间/ });
+    await expect(live).toHaveAttribute("href", liveUrl);
+    await expect(live).toHaveAttribute("target", "_blank");
     await expect(page.locator("header nav a")).toHaveText(["首页", "歌单", "小游戏"]);
     await expect(page.getByRole("link", {name: "关于我"})).toHaveAttribute("href","/about");
-    for (const link of await links.all()) {
-      await expect(link).toHaveAttribute("href", liveUrl);
-      await expect(link).toHaveAttribute("target", "_blank");
-    }
-    await expect(page.getByRole("link", { name: "查看全部歌单" })).toBeVisible();
-    await expect(page.getByText("樱花草")).toBeVisible();
+    await expect(page.locator("main .song")).toHaveCount(0);
+    await expect(page.getByText("樱花草")).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.screenshot({ path: testInfo.outputPath("home-" + width + ".png"), fullPage: true });
   });
@@ -29,7 +30,8 @@ for (const [width, height] of [[1440, 950], [390, 844], [768, 1024]]) {
 test("按歌曲搜索、收藏、刷新后取消收藏", async ({ page }) => {
   const title = "樱花草";
   await page.goto("/");
-  await page.getByRole("link", { name: "浏览歌单" }).click();
+  await page.getByRole("main").getByRole("link", { name: /歌单/ }).click();
+  await expect(page).toHaveURL(/\/songs$/);
   const search = page.getByRole("searchbox");
   await search.fill("无此歌曲123");
   await expect(page.getByText("没有找到歌曲")).toBeVisible();
@@ -55,12 +57,25 @@ test("用户页面与管理入口可访问", async ({ page }) => {
   await expect(page.getByRole("heading", { name: site.name, exact: true })).toBeVisible();
 });
 
-test("内容接口失败时保留站点，恢复后可手动重试", async ({ page }) => {
-  const url = "**/api/v1/catalog";
-  await page.route(url, route => route.fulfill({ status: 503, json: { detail: "unavailable" } }));
+test("首页卡片直达小游戏", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("main").getByRole("link", { name: /小游戏/ }).click();
+  await expect(page).toHaveURL(/\/games$/);
+  await expect(page.getByRole("button", { name: "免登录试玩" })).toBeVisible();
+});
+
+test("首页不读取歌单，进入歌单后可重试失败请求", async ({ page }) => {
+  const url = "**/api/v1/catalog";
+  let requests = 0;
+  await page.route(url, route => {
+    requests++;
+    return route.fulfill({ status: 503, json: { detail: "unavailable" } });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("main").getByRole("link", { name: /直播间/ })).toHaveAttribute("href", liveUrl);
+  expect(requests).toBe(0);
+  await page.getByRole("main").getByRole("link", { name: /歌单/ }).click();
   await expect(page.getByText("重新加载")).toBeVisible();
-  await expect(page.getByRole("link", { name: "进入直播间" })).toHaveAttribute("href", liveUrl);
   await page.unroute(url);
   await page.getByText("重新加载").click();
   await expect(page.getByText("樱花草")).toBeVisible();

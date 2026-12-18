@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { site } from "@/lib/content";
+import { ArtistName } from "@/components/artist-name";
 import { Account } from "@/components/account";
 import { Editor } from "./editor";
 import "./manager.css";
@@ -13,7 +13,7 @@ export default function Admin() {
       <section className="panel">
         <div className="admin-content">
           <div className="admin-heading">
-            <div><small>{site.name}</small><h1>管理后台</h1></div>
+            <div><ArtistName /><h1>管理后台</h1></div>
             <Link href="/"><ArrowLeft size={15} aria-hidden="true" />返回首页</Link>
           </div>
           <Account admin />

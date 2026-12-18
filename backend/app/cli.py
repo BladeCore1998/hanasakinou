@@ -27,9 +27,9 @@ def seed(db: Session):
         1,
     ):
         song = SongIn(
-            id=key, title=title, artist=artist, language=language, cover=index
+            id=key, title=title, artist=artist, language=language, cover=index, position=index
         )
-        db.add(Song(**song.model_dump(), position=index, demo=True))
+        db.add(Song(**song.model_dump(), demo=True))
     db.commit()
 
 

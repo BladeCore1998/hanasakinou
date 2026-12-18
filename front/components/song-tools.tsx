@@ -9,12 +9,15 @@ export function artwork(id: string) {
   return "https://coverartarchive.org/release/" + encodeURIComponent(id) + "/front-250";
 }
 
-export function SongCover({ song }: { song: Pick<Song,"cover"|"release_id"> }) {
+type Art = Pick<Song,"cover"|"release_id"> & Partial<Pick<Song,"id"|"cover_hash">>;
+export function SongCover({ song, preview }: { song: Art; preview?: string }) {
   const [failed, setFailed] = useState<string | null>(null);
-  const id = song.release_id;
+  const src = preview || (song.cover_hash && song.id
+    ? "/api/v1/songs/" + encodeURIComponent(song.id) + "/cover/" + song.cover_hash
+    : song.release_id && artwork(song.release_id));
   return <span className={"cover cover-" + song.cover}>
-    {id && id !== failed && <Image src={artwork(id)} alt="" width={50} height={50} unoptimized
-      referrerPolicy="no-referrer" onError={() => setFailed(id)} />}
+    {src && src !== failed && <Image src={src} alt="" width={50} height={50} unoptimized
+      referrerPolicy="no-referrer" onError={() => setFailed(src)} />}
   </span>;
 }
 

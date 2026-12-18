@@ -1,6 +1,7 @@
 from datetime import date, time
 
 from sqlalchemy import BigInteger, ForeignKey, String, UniqueConstraint
+from sqlalchemy.dialects.mysql import MEDIUMBLOB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -17,6 +18,10 @@ class Song(Base):
     cover: Mapped[int]
     release_id: Mapped[str | None] = mapped_column(String(36))
     position: Mapped[int] = mapped_column(default=100)
+    pinned: Mapped[bool] = mapped_column(server_default="0")
+    published: Mapped[bool] = mapped_column(server_default="1")
+    cover_hash: Mapped[str | None] = mapped_column(String(64))
+    cover_data: Mapped[bytes | None] = mapped_column(MEDIUMBLOB, deferred=True)
     demo: Mapped[bool] = mapped_column(default=False)
 
 

@@ -2,28 +2,33 @@
 .top nav { gap: clamp(16px, 2.4vw, 42px); }
 .user-links, .user-links > a { display: flex; align-items: center; gap: 14px; }
 .user-links a { white-space: nowrap; font-size: 14px; font-weight: 600; gap: 7px; }
-.user-link:hover, .user-link[aria-current] { color: var(--pink); }
+.user-link:hover, .user-link[aria-current] { color: var(--accent); }
 .account-page { max-width: 465px; }
-.account-page .panel { padding: 30px clamp(20px, 5vw, 44px); }
-.account-page h1 { font: 700 26px var(--serif); text-align: center; }
+.account-page .panel {
+  padding: 30px clamp(20px, 5vw, 44px);
+  background: url(/wisteria/vine.webp) top left / 120px auto no-repeat,
+    linear-gradient(#faf6ff, white 166px);
+}
+.account-page h1 { font: var(--page-title); text-align: center; }
 .account-portrait { width: 76px; margin: 0 auto 14px; }
 .account > span { overflow-wrap: anywhere; }
 .account-page .account { flex-direction: column; }
 .auth-form { display: grid; gap: 7px; max-width: 390px; margin: 22px auto 0; }
 .auth-form label { font-size: 14px; font-weight: 600; margin-top: 5px; }
+.auth-form h2 { font: var(--section-title); }
 .auth-form input {
-  border: 1px solid #e7dce9; background: #fffcfe; border-radius: 11px; padding: 11px 13px;
+  border: 1px solid var(--field); background: #fdfbff; border-radius: 11px; padding: 11px 13px;
   width: 100%; min-width: 0; font-size: 16px;
 }
 .auth-form .button { width: 100%; margin-top: 12px; }
 .auth-form [role=alert] { color: #a72d54; }
 .auth-form [role=status] { color: #684583; }
-.auth-form .auth-switch, .code-line button { color: #a53e6f; font-size: 14px; padding: 6px; }
+.auth-form .auth-switch, .code-line button { color: var(--accent); font-size: 14px; padding: 6px; }
 .code-line { display: flex; align-items: stretch; gap: 8px; }
-.code-line button { background: #fff1f6; border-radius: 10px; flex: 0 0 110px; }
-.auth-tabs { display: flex; gap: 10px; padding: 4px; background: #fcf4fa; border-radius: 13px; }
-.auth-tabs button { flex: 1; padding: 8px; border-radius: 10px; color: #815d7a; }
-.auth-tabs button[aria-pressed=true] { color: #b63264; background: white; font-weight: 600; box-shadow: 0 2px 8px #65296310; }
+.code-line button { background: var(--tint); border-radius: 10px; flex: 0 0 110px; }
+.auth-tabs { display: flex; gap: 10px; padding: 4px; background: var(--tint); border-radius: 13px; }
+.auth-tabs button { flex: 1; padding: 8px; border-radius: 10px; color: var(--muted); }
+.auth-tabs button[aria-pressed=true] { color: var(--accent); background: white; font-weight: 600; box-shadow: 0 2px 8px #653d8714; }
 .account .auth-form button:not(.primary) { padding: 8px; }
 .account details { width: 100%; }
 @media (max-width: 1100px) {
@@ -43,7 +48,7 @@
   .user-links > a { font-size: 13px; }
 }
 @media (max-width: 375px) {
-  .top .brand { font-size: 16px; letter-spacing: 0; }
+  .top .brand { font-size: 1.1875rem; }
   .top .brand img { width: 34px; height: 34px; }
   .user-links { gap: 6px; }
   .top nav a { font-size: 13px; }

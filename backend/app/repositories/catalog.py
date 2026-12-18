@@ -7,10 +7,11 @@ from app.models import Favorite, Song
 from app.schemas import Catalog
 
 
-def catalog(db: Session) -> Catalog:
-    return Catalog(
-        songs=list(db.scalars(select(Song).order_by(Song.position, Song.id))),
-    )
+def catalog(db: Session, *, include_drafts: bool = False) -> Catalog:
+    query = select(Song).order_by(Song.pinned.desc(), Song.position, Song.id)
+    if not include_drafts:
+        query = query.where(Song.published)
+    return Catalog(songs=list(db.scalars(query)))
 
 
 def set_favorite(db: Session, account_id: int, song_id: str, selected: bool) -> None:
@@ -23,7 +24,7 @@ def set_favorite(db: Session, account_id: int, song_id: str, selected: bool) -> 
         )
         db.commit()
         return
-    if not db.get(Song, song_id):
+    if not db.scalar(select(Song.id).where(Song.id == song_id, Song.published)):
         raise HTTPException(404, "未找到歌曲")
     if db.get(Favorite, key):
         return
