@@ -18,7 +18,7 @@ SEND = API + "/auth/email-code"
 REGISTER = API + "/auth/register"
 RESET = API + "/auth/reset-password"
 CHANGE = API + "/auth/change-password"
-GAME = API + "/games/encore/start"
+GAME = API + "/games/versions"
 
 
 @pytest.fixture
@@ -104,7 +104,7 @@ def test_new_password_length_limits(client, inbox):
 
 
 def test_register_login_reset_game(client, inbox):
-    assert client.post(GAME).status_code == 401
+    assert client.get(GAME).status_code == 401
     account = issue(client, inbox)
     assert client.post(RESET, json=account).status_code == 400
     result = client.post(REGISTER, json=account)
@@ -116,7 +116,7 @@ def test_register_login_reset_game(client, inbox):
     assert client.get(API + "/me").json()["nickname"] == nickname
     assert client.post(REGISTER, json=account).status_code == 400
     client.headers["X-Hana-Account"] = result.json()["username"]
-    assert client.post(GAME).json()["sequence"][:2] == [1, 1]
+    assert client.get(GAME).json() == []
     login = {"username": EMAIL.upper(), "password": account["password"]}
     with TestClient(client.app, headers=HEADERS) as second:
         assert second.post(API + "/login", json=login).status_code == 200
@@ -124,7 +124,7 @@ def test_register_login_reset_game(client, inbox):
         assert client.post(RESET, json=replacement).status_code == 200
         assert client.post(RESET, json=replacement).status_code == 400
         assert second.get(API + "/me").json()["username"] is None
-        assert client.post(GAME).status_code == 401
+        assert client.get(GAME).status_code == 401
         assert client.post(API + "/login", json=login).status_code == 401
         login["password"] = replacement["password"]
         assert client.post(API + "/login", json=login).status_code == 200

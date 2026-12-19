@@ -179,10 +179,10 @@ function Card({item,review,moderation,update,act,busy}:{item:Game;review:boolean
   const uploading=item.state==="uploading";
   const requested=item.live && item.hide_request!=null;
   const expired=uploading && item.expired;
-  return <article className={"gh-card"+(item.verified?" gh-winter":"")}>
-    <div className="gh-cover"><span>{item.verified?"官方 · 双榜挑战":"社区作品"}</span>
+  return <article className="gh-card">
+    <div className="gh-cover"><span>社区作品</span>
       {item.cover_url && !uploading?<Image src={item.cover_url} alt={item.title+"封面"} width={640} height={360} unoptimized/>:
-        !item.verified && <Gamepad2 size={70} strokeWidth={1.25}/>}</div>
+        <Gamepad2 size={70} strokeWidth={1.25}/>}</div>
     <div className="gh-body">
       {act && <small>{requested?"下架申请中":item.live?"已上线":expired?"上传已过期":labels[item.state]}　{new Date(item.created*1000).toLocaleString("zh-CN")}</small>}
       <h2>{item.title}</h2>
@@ -278,6 +278,7 @@ export function Hall({moderation=false}:{moderation?:boolean}) {
       {viewer?.admin && <button aria-pressed={review} onClick={()=>switchTo("review")}>投稿审核</button>}
     </nav>
     </>}
+    {!editing && view!=="all" && <p>每款游戏除当前上架版外，只保留最近创建的 3 个历史版本。已通过和已退回的版本合并计算，超出的旧版本会自动删除。</p>}
     {editing && user && <Submit key={user+editing.mode+editing.previous?.version} user={user} editor={editing}
       cancel={()=>{setEditing(undefined);void refresh();}} done={message=>{void refresh();switchTo("mine");setNotice(message);}}/>}
     {notice && <p role="status">{notice}</p>}

@@ -6,34 +6,14 @@ import useSWR from "swr";
 import { z } from "zod";
 import { ArrowLeft, Maximize, RotateCcw, Trophy, X } from "lucide-react";
 import { Account } from "@/components/account";
-import { useViewer, startEncore, settleEncore } from "@/services/api";
+import { useViewer } from "@/services/api";
 import { loadGame, rankings, submitScore, type Game } from "@/services/games";
 
 const score = z.object({
   value:z.number().int().positive(), kind:z.enum(["score","speed"]), nickname:z.string().max(12).optional()
 });
-const replay = z.object({
-  id:z.string().max(32), ticks:z.number().int(), checkpoint:z.boolean(),
-  moves:z.array(z.tuple([z.number().int(),z.number().int()])).max(1024)
-});
-
-// Keep usernames and the previous local progress on the host, including guest saves.
-function progress(user?:string|null) {
-  const local:Record<string,number> = {};
-  for (const owner of ["local:guest",user]) {
-    if (!owner) continue;
-    for (const key of ["album","best"]) {
-      try {
-        local[(owner === user ? "player" : "local:guest")+":"+key] =
-          Number(localStorage.getItem("hana:encore:"+owner+":"+key)) || 0;
-      } catch { /* storage may be disabled */ }
-    }
-  }
-  return local;
-}
-
 export function Frame({game,url,user,unavailable,login}:{
-  game:Pick<Game,"title"|"live"|"verified"|"id"|"version">;url:string;user?:string|null;unavailable:boolean;login:()=>void
+  game:Pick<Game,"title"|"live"|"id"|"version">;url:string;user?:string|null;unavailable:boolean;login:()=>void
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const previewSave = useRef<string|null>(null);
@@ -46,9 +26,9 @@ export function Frame({game,url,user,unavailable,login}:{
     let count = 0;
     let windowStart = Date.now();
     async function invoke(method:string,payload:Record<string,unknown>) {
-      if (method==="session") return {loggedIn:!!user, unavailable, local:game.verified ? progress(user) : {}};
+      if (method==="session") return {loggedIn:!!user, unavailable};
       if (method==="login") { if (!user) login(); return; }
-      if (!game.verified && (method==="saveProgress" || method==="loadProgress")) {
+      if (method==="saveProgress" || method==="loadProgress") {
         const key = "hana:progress:"+game.version+":"+(user ?? "local:guest");
         if (method==="loadProgress") {
           const data = game.live ? localStorage.getItem(key) : previewSave.current;
@@ -64,19 +44,8 @@ export function Frame({game,url,user,unavailable,login}:{
         if (!game.live) return {entries:[],mine:null};
         return rankings(game.id,payload.kind==="speed"?"speed":"score");
       }
-      if (game.verified && method==="saveLocal") {
-        const owner = payload.guest ? "local:guest" : user;
-        if (owner && (payload.key==="album" || payload.key==="best") &&
-            typeof payload.value==="number" && Number.isSafeInteger(payload.value)) {
-          localStorage.setItem("hana:encore:"+owner+":"+payload.key,String(payload.value));
-        }
-        return;
-      }
       if (!user || !game.live) throw Error("请登录后在已发布的游戏中提交成绩");
-      if (game.verified) {
-        if (method==="start") return startEncore(user,typeof payload.nickname==="string"?payload.nickname:undefined);
-        if (method==="settle") return settleEncore(user,replay.parse(payload));
-      } else if (method==="score") {
+      if (method==="score") {
         if (Date.now()-lastWrite<1000) throw Error("提交过于频繁");
         lastWrite=Date.now();
         return submitScore(game,user,score.parse(payload));
@@ -86,13 +55,13 @@ export function Frame({game,url,user,unavailable,login}:{
     function receive(event:MessageEvent) {
       const target = frame.current?.contentWindow;
       // Sandboxed community games have opaque origins. Reply only to the caller's port.
-      if (!target || event.source!==target || event.origin!==(game.verified ? origin : "null")) return;
+      if (!target || event.source!==target || event.origin!=="null") return;
       const port = event.ports[0];
       if (!port) return;
       const msg = event.data;
       if (msg?.channel!=="hana:game:1" || !Number.isSafeInteger(msg.id) || typeof msg.method!=="string") return;
       if (Date.now()-windowStart>10000) {windowStart=Date.now(); count=0;}
-      if (++count>40 && !game.verified) return;
+      if (++count>40) return;
       function send(reply:object) {
         if (active) port.postMessage(reply);
         port.close();
@@ -108,7 +77,7 @@ export function Frame({game,url,user,unavailable,login}:{
     {!ready && <span role="status">正在加载游戏…</span>}
     <iframe ref={frame} title={game.title} src={url} referrerPolicy="origin"
       onLoad={()=>requestAnimationFrame(()=>requestAnimationFrame(()=>setReady(true)))}
-      sandbox={game.verified ? "allow-scripts allow-same-origin allow-downloads" : "allow-scripts"}/>
+      sandbox="allow-scripts"/>
   </div>;
 }
 
@@ -142,8 +111,8 @@ export function Player({version,mode,moderation=false}:{version:string;mode:"gam
       <Link href={moderation?"/admin/games":"/games"}><ArrowLeft size={17}/> {moderation?"返回审核":"大厅"}</Link>
       <strong>{data?.game.title}</strong>
       {data && !data.game.live && <small>预览</small>}
-      {data?.game.live && !data.game.verified && <button onClick={()=>setPanel("rank")} aria-label="社区排行榜"><Trophy/></button>}
-      {!user && !data?.game.verified && <button onClick={login}>登录</button>}
+      {data?.game.live && <button onClick={()=>setPanel("rank")} aria-label="社区排行榜"><Trophy/></button>}
+      {!user && <button onClick={login}>登录</button>}
       <button aria-label="重新加载游戏" disabled={isValidating} onClick={()=>{setRun(run+1);void mutate().catch(()=>{});}}><RotateCcw/></button>
       <button aria-label="全屏" onClick={()=>document.fullscreenElement?document.exitFullscreen():container.current?.requestFullscreen?.()}><Maximize/></button>
     </div>

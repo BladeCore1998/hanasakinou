@@ -4,9 +4,8 @@
   "private": true,
   "packageManager": "pnpm@11.12.0",
   "scripts": {
-    "game": "node games/encore/build.mjs",
-    "dev": "pnpm game && next dev",
-    "build": "pnpm game && next build",
+    "dev": "next dev",
+    "build": "next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

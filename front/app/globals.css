@@ -63,8 +63,8 @@ body:has(> .admin-page) {
   --scenery: url(/wisteria/music-room.webp);
   --scene-opacity: .34;
 }
-body:has(> .site-header, > .admin-page):not(:has(.encore))::before,
-body:has(> .site-header, > .admin-page):not(:has(.encore))::after {
+body:has(> .site-header, > .admin-page)::before,
+body:has(> .site-header, > .admin-page)::after {
   content: "";
   position: fixed;
   inset: 0;
@@ -74,17 +74,17 @@ body:has(> .site-header, > .admin-page):not(:has(.encore))::after {
   background: var(--scenery) left center / cover no-repeat;
   mask-image: linear-gradient(to right, black 38%, transparent 58%);
 }
-body:has(> .site-header, > .admin-page):not(:has(.encore))::after {
+body:has(> .site-header, > .admin-page)::after {
   background-position: right center;
   mask-image: linear-gradient(to left, black 38%, transparent 58%);
 }
 @media (max-aspect-ratio: 1/1) {
-  body:has(> .site-header, > .admin-page):not(:has(.encore))::before {
+  body:has(> .site-header, > .admin-page)::before {
     background-position: left top;
     background-size: auto min(100%, 95vw);
     mask-image: linear-gradient(to bottom, black 18%, transparent min(70%, 95vw));
   }
-  body:has(> .site-header, > .admin-page):not(:has(.encore))::after {
+  body:has(> .site-header, > .admin-page)::after {
     background-position: right bottom;
     background-size: auto min(100%, 95vw);
     mask-image: linear-gradient(to top, black 18%, transparent min(70%, 95vw));

@@ -19,3 +19,4 @@ backend/*.db*
 backend/.local-preview/
 backend/.game-files/
 front/.encore/
+/custom-games/

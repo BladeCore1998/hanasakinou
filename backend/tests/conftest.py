@@ -3,6 +3,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pytest
+import boto3
+from moto import mock_aws
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
@@ -37,7 +39,20 @@ def database(mysql_server, monkeypatch):
 
 
 @pytest.fixture
-def client(database):
+def bucket(database, monkeypatch):
+    with mock_aws():
+        monkeypatch.setenv("RUSTFS_ENDPOINT", "https://s3.amazonaws.com")
+        monkeypatch.setenv("RUSTFS_BUCKET", "games-test")
+        monkeypatch.setenv("RUSTFS_ACCESS_KEY", "testing")
+        monkeypatch.setenv("RUSTFS_SECRET_KEY", "testing")
+        storage = boto3.resource("s3", region_name="us-east-1").Bucket("games-test")
+        storage.create()
+        yield storage
+
+
+@pytest.fixture
+def client(database, bucket, tmp_path, monkeypatch):
+    monkeypatch.setenv("GAME_STORAGE", str(tmp_path))
     command.upgrade(database, "head")
     with TestClient(create_app(), headers=HEADERS) as client:
         with Session(client.app.state.engine) as db:

@@ -5,6 +5,7 @@ description = "花咲浓Official网站中间件服务"
 requires-python = ">=3.11,<3.14"
 dependencies = [
     "alembic==1.20.1",
+    "boto3==1.45.5",
     "email-validator==2.4.0",
     "fastapi==0.142.2",
     "httpx==0.28.1",
@@ -19,6 +20,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "aiosmtpd==1.4.6",
+    "moto[s3]==5.2.7",
     "pytest==9.2.0",
 ]
 

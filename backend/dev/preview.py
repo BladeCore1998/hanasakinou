@@ -46,6 +46,8 @@ def local_settings(
             del os.environ[key]
     os.environ.update(database)
     settings = Settings(
+        game_storage_backend="local",
+        game_storage=".local-preview/games",
         smtp_host="127.0.0.1",
         smtp_port=port,
         smtp_security="loopback",

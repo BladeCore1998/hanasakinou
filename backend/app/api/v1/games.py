@@ -4,7 +4,7 @@ import json
 import re
 import secrets
 from pathlib import Path
-from time import time
+from time import time, time_ns
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, Response
@@ -13,11 +13,17 @@ from sqlalchemy import select
 
 from app.api.access import DB, User, Admin
 from app.models import Game, GameVersion as Version, GameScore, Account
-from app.services import accounts, encore, game_files as files, mail
+from app.services import accounts, game_files as files, mail
 from app.services.images import thumbnail
+from app.services.game_objects import StorageError, cover_key
 
 router = APIRouter(prefix="/games")
 assets = APIRouter()
+
+
+def new_version_id():
+    # created is exposed in seconds. Preserve creation order within a second.
+    return f"{time_ns():016x}{secrets.token_hex(8)}"
 
 
 def describe(game, version, nickname):
@@ -26,7 +32,7 @@ def describe(game, version, nickname):
     return dict(id=game.id, version=version.id, title=version.title, description=version.description,
                 author_nickname=nickname, cover_url=cover,
                 live=game.published == version.id, state=version.state, created=version.created,
-                reason=version.reason, verified=game.id == "encore")
+                reason=version.reason, verified=False)
 
 
 def details(db, game, version):
@@ -36,21 +42,30 @@ def details(db, game, version):
 
 def listing(on):
     return (select(Game, Version, Account.nickname).join(Version, on)
-            .outerjoin(Account, Game.author_id == Account.id))
+            .join(Account, Game.author_id == Account.id).where(Version.state != files.PURGING))
 
 
 def find(db, version_id, lock=False):
+    # Lock the game first so concurrent reviews cannot lock each other's versions.
+    if lock:
+        game_id = db.scalar(select(Version.game_id).where(Version.id == version_id))
+        if not game_id:
+            raise HTTPException(404, "游戏版本不存在")
+        game = db.get(Game, game_id, with_for_update=True)
     version = db.get(Version, version_id, with_for_update=lock)
-    if not version:
+    if not version or version.state == files.PURGING:
         raise HTTPException(404, "游戏版本不存在")
-    game = db.get(Game, version.game_id, with_for_update=lock)
+    if not lock:
+        game = db.get(Game, version.game_id)
+    if not game or game.author_id is None:
+        raise HTTPException(404, "游戏版本不存在")
     return game, version
 
 
 @router.get("")
 def catalog(db: DB):
     rows = db.execute(listing(Game.published == Version.id)
-                      .order_by((Game.id == "encore").desc(), Version.created.desc()))
+                      .order_by(Version.created.desc(), Version.id.desc()))
     return [describe(*row) for row in rows]
 
 
@@ -65,67 +80,93 @@ def versions(db: DB, user: User, review: bool = False):
         statement = statement.where(Version.state.in_(["pending", "approved"]))
     requested = (Game.published == Version.id) & Game.hide_request.is_not(None)
     rows = db.execute(statement.order_by(requested.desc(), (Version.state == "pending").desc(),
-                                         Version.created.desc(), Version.id))
+                                         Version.created.desc(), Version.id.desc()))
     return [dict(describe(game, version, name),
                  expired=version.state == "uploading" and version.created < int(time()) - 86400,
                  hide_request=game.hide_request if game.published == version.id else None)
             for game, version, name in rows]
 
 
-def apply_details(version, data, previous=None):
+def read_cover(objects, version):
+    # 迁移时可保留旧服务使用的 BLOB。新服务优先读取已切换版本的对象。
+    if objects and (all(item.get("rustfs") for item in version.files) or version.cover_data is None):
+        try:
+            return objects.read(cover_key(version.id, version.cover_hash))
+        except StorageError:
+            if version.cover_data is None:
+                raise
+    if version.cover_data is None:
+        raise StorageError("缺少封面存储配置")
+    return version.cover_data
+
+
+def apply_details(objects, version, data, previous=None):
     version.title = data.title.strip()
     version.description = data.description.strip()
     if "cover" not in data.model_fields_set:
-        if previous is not None:
-            version.cover_data = previous.cover_data
-            version.cover_hash = previous.cover_hash
+        if not previous or not previous.cover_hash:
+            return
+        image = read_cover(objects, previous)
     elif data.cover is None:
         version.cover_data = version.cover_hash = None
+        return
     else:
-        version.cover_data = thumbnail(data.cover, size=960)
-        version.cover_hash = hashlib.sha256(version.cover_data).hexdigest()
+        image = thumbnail(data.cover, size=960)
+    version.cover_hash = hashlib.sha256(image).hexdigest()
+    if objects:
+        objects.put(cover_key(version.id, version.cover_hash), image, "image/webp")
+        version.cover_data = None
+    else:
+        version.cover_data = image
 
 
 @router.post("/versions", status_code=201)
-def create_version(db: DB, user: User, data: files.Submission):
+def create_version(request: Request, db: DB, user: User, data: files.Submission):
     previous = None
     if data.game_id:
         game = db.get(Game, data.game_id, with_for_update=True)
         if not game or game.author_id != user.id:
             raise HTTPException(403, "只能更新自己的游戏")
         if data.previous_version:
-            previous = db.get(Version, data.previous_version)
-            if not previous or previous.game_id != game.id or previous.state == "uploading":
+            previous = db.get(Version, data.previous_version, with_for_update=True)
+            if not previous or previous.game_id != game.id or previous.state in ("uploading", files.PURGING):
                 raise HTTPException(403, "只能沿用本游戏已上传的封面")
     else:
         game = Game(id=secrets.token_hex(16), author_id=user.id)
         db.add(game)
         db.flush()
-    version = Version(id=secrets.token_hex(16), game_id=game.id, state="uploading", created=int(time()),
+    version = Version(id=new_version_id(), game_id=game.id, state="uploading", created=int(time()),
                       files=[f.model_dump() for f in data.files])
-    apply_details(version, data, previous)
+    apply_details(request.app.state.objects, version, data, previous)
     db.add(version)
     db.commit()
     return describe(game, version, user.nickname)
 
 
 @router.post("/versions/{version_id}/details")
-def edit_details(db: DB, user: User, version_id: str, data: files.GameDetails):
+def edit_details(request: Request, db: DB, user: User, version_id: str, data: files.GameDetails):
     game, source = find(db, version_id, True)
     if game.author_id != user.id:
         raise HTTPException(403, "仅限作者操作")
+    objects = request.app.state.objects
+    old_cover = source.cover_hash
     if source.state == "draft":
         version = source
-        apply_details(version, data)
+        apply_details(objects, version, data)
     elif source.state in {"approved", "rejected"}:
         # Keep the reviewed snapshot intact. Only the sealed file directory is shared.
-        version = Version(id=secrets.token_hex(16), game_id=game.id, state="pending",
+        version = Version(id=new_version_id(), game_id=game.id, state="pending",
                           created=int(time()), files=source.files, build_id=source.build_id or source.id)
-        apply_details(version, data, source)
+        apply_details(objects, version, data, source)
         db.add(version)
     else:
         raise HTTPException(409, "当前版本不可编辑，请刷新版本状态")
     db.commit()
+    if objects and version is source and old_cover and old_cover != version.cover_hash:
+        # 同一草稿可能在第一次提交后立即换回旧图。
+        current = db.get(Version, version_id, with_for_update=True, populate_existing=True)
+        if current and current.cover_hash != old_cover:
+            objects.discard(cover_key(version_id, old_cover))
     return describe(game, version, user.nickname)
 
 
@@ -163,7 +204,8 @@ def remove(request: Request, db: DB, user: User, version_id: str, state: Literal
         raise HTTPException(403, "仅限作者操作")
     if version.state != state:
         raise HTTPException(409, "版本状态已变化，请刷新后重试")
-    files.remove_versions(db, Path(request.app.state.settings.game_storage), [version])
+    files.remove_versions(db, Path(request.app.state.settings.game_storage), [version],
+                          request.app.state.objects)
     return {"deleted": True}
 
 
@@ -181,7 +223,7 @@ def author(request: Request, db: DB, user: User, version_id: str,
     if action == "finish" and version.state == "uploading":
         if version.created < int(time()) - 86400:
             raise HTTPException(409, "上传已过期，请重新投稿")
-        files.check_files(files.directory(request, version), version)
+        files.check_files(files.directory(request, version), version, request.app.state.objects)
         version.state = "draft"
     elif action == "submit" and version.state == "draft":
         version.state = "pending"
@@ -229,10 +271,14 @@ def review(request: Request, tasks: BackgroundTasks, db: DB, admin: Admin, versi
         raise HTTPException(409, "请刷新版本状态")
     version.preview_key = None
     author = db.get(Account, game.author_id) if game.author_id is not None else None
+    result = describe(game, version, author.nickname if author else None)
+    files.trim_history(db, game)
     db.commit()
+    tasks.add_task(files.reclaim, db.get_bind(), Path(request.app.state.settings.game_storage),
+                   request.app.state.objects, game.id)
     if author and author.email:
         tasks.add_task(mail.send_review, request.app.state.settings, author.email, version.title, message, reason)
-    return describe(game, version, author.nickname if author else None)
+    return result
 
 
 def visible_version(request, db, version_id):
@@ -250,7 +296,8 @@ def game_cover(request: Request, db: DB, version_id: str, digest: str):
     _, version = visible_version(request, db, version_id)
     if version.cover_hash != digest:
         raise HTTPException(404)
-    return Response(version.cover_data, media_type="image/webp", headers={"X-Content-Type-Options": "nosniff"})
+    return Response(read_cover(request.app.state.objects, version), media_type="image/webp",
+                    headers={"X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/{game_id}/launch")
@@ -304,7 +351,7 @@ def preview_runtime(session: str):
 
 @assets.get("/play/{version_id}/{token}/{name:path}")
 def asset(request: Request, db: DB, version_id: str, token: str, name: str):
-    if not re.fullmatch(r"encore-v1|[0-9a-f]{32}", version_id):
+    if not re.fullmatch(r"[0-9a-f]{32}", version_id):
         raise HTTPException(404)
     game, version = find(db, version_id)
     if token == "live":
@@ -331,7 +378,7 @@ class Score(BaseModel):
 @router.post("/{game_id}/scores")
 def submit_score(db: DB, user: User, game_id: str, data: Score):
     game = db.get(Game, game_id)
-    if not game or game.id == "encore" or game.published != data.version:
+    if not game or game.author_id is None or game.published != data.version:
         raise HTTPException(403, "仅已发布的社区版本可以直接报分")
     db.get(Account, user.id, with_for_update=True)
     best = db.get(GameScore, (game.id, data.kind, user.id), with_for_update=True)
@@ -352,11 +399,9 @@ def submit_score(db: DB, user: User, game_id: str, data: Score):
 @router.get("/{game_id}/rankings")
 def rankings(db: DB, request: Request, game_id: str, kind: Kind = "score"):
     game = db.get(Game, game_id)
-    if not game or not game.published:
+    if not game or game.author_id is None or not game.published:
         raise HTTPException(404, "游戏未发布")
     player = accounts.current(db, request)
-    if game.id == "encore":
-        return encore.rankings(db, player, kind)
     score = GameScore
     order = score.value.desc() if kind == "score" else score.value
     rows = db.scalars(select(score).where(score.game_id == game.id, score.kind == kind)

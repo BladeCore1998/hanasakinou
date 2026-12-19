@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     rustfs_secret_key: SecretStr = SecretStr("")
 
     game_storage: str = ".game-files"
+    game_storage_backend: Literal["rustfs", "local"] = "rustfs"
     game_domain: str = "localhost:8000"
     game_upload_concurrency: int = Field(default=8, ge=1, le=16)
     game_upload_wait_seconds: int = Field(default=10, ge=0, le=30)

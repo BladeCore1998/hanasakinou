@@ -6,7 +6,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from sqlalchemy import delete, func, select, text
-from app.api.access import Admin, DB, User, authenticated, require_admin
+from app.api.access import Admin, DB, User, require_admin
 from app.api.v1 import games
 from app.models import Account, EmailCode, EncoreRound, Login, Song, Game, GameVersion, GameScore
 from app.repositories.catalog import catalog, move_song
@@ -27,7 +27,7 @@ from app.schemas import (
     VerifiedPassword,
     Viewer,
 )
-from app.services import accounts, covers, encore, verification
+from app.services import accounts, covers, verification
 from app.services.images import thumbnail
 from app.services.song_art import apply_song
 from app.services.song_csv import ImportSongs, export_songs, import_songs
@@ -133,24 +133,6 @@ def change_password(
 def logout(db: DB, request: Request, response: Response) -> Viewer:
     accounts.logout(db, request, response)
     return Viewer()
-
-
-@router.post("/games/encore/start")
-def start_encore(
-    db: DB,
-    account: Annotated[Account, Depends(authenticated)],
-    data: encore.Start | None = None,
-):
-    if not db.get(Game, "encore").published:
-        raise HTTPException(404, "游戏未发布")
-    return encore.start(db, account, data or encore.Start())
-
-
-@router.post("/games/encore/settle")
-def settle_encore(
-    db: DB, account: Annotated[Account, Depends(authenticated)], data: encore.Replay
-):
-    return encore.settle(db, account, data)
 
 
 SongKey = Annotated[str, Path(pattern=r"^[a-z0-9_-]{1,64}$")]

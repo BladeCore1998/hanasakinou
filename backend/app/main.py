@@ -1,6 +1,8 @@
+import asyncio
 import logging
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -11,9 +13,28 @@ from app.api.v1 import router
 from app.api.v1.games import assets
 from app.config import Settings
 from app.db import build_engine
-from app.services.game_files import UploadSlots
+from app.services.game_files import UploadSlots, sweep_history
+from app.services.game_objects import GameObjects, StorageError
 
 logger = logging.getLogger("uvicorn.error")
+
+
+async def maintain_game_history(app: FastAPI, stopped: asyncio.Event):
+    # Reviews enforce the cap immediately. Sweep older data and interrupted
+    # deletions independently, without delaying startup or the health check.
+    delay = 60
+    while not stopped.is_set():
+        try:
+            await asyncio.wait_for(stopped.wait(), timeout=delay)
+            return
+        except TimeoutError:
+            pass
+        try:
+            await asyncio.to_thread(sweep_history, app.state.engine,
+                                    Path(app.state.settings.game_storage), app.state.objects)
+        except Exception:
+            logger.exception("清理历史游戏版本失败，将在下次巡检重试")
+        delay = 3600
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -22,12 +43,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.engine = build_engine(settings)
+        app.state.objects = GameObjects(settings) if settings.game_storage_backend == "rustfs" else None
         app.state.upload_slots = UploadSlots(
             settings.game_upload_concurrency, settings.game_upload_wait_seconds
         )
+        stopped = asyncio.Event()
+        maintenance = asyncio.create_task(maintain_game_history(app, stopped))
         try:
             yield
         finally:
+            stopped.set()
+            await maintenance
+            if app.state.objects:
+                app.state.objects.close()
             app.state.engine.dispose()
 
     app = FastAPI(
@@ -37,6 +65,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json" if settings.docs else None,
     )
     app.state.settings = settings
+
+    @app.exception_handler(StorageError)
+    async def storage_unavailable(request: Request, exc: StorageError):
+        logger.error("game_storage_error request_id=%s %s", request.state.request_id, exc)
+        return JSONResponse({"detail": "游戏存储暂不可用"}, status_code=503,
+                            headers={"Retry-After": "3"})
 
     @app.middleware("http")
     async def handle_request(request: Request, call_next):

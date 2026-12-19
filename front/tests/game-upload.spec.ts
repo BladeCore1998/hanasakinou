@@ -58,7 +58,7 @@ test("HTML 草稿、预览、审核、SDK 记分、ZIP 更新与下架",async({p
   await expect(game.getByText(/已发布的游戏/)).toBeVisible();
   await page.getByText("大厅",{exact:true}).click();
   await button("我的投稿").click();
-  await button("提交审核").click();
+  await card.getByRole("button",{name:"提交审核",exact:true}).click();
   await expect(page.getByRole("status")).toContainText("已提交审核");
   await button("投稿审核").click();
   await card.getByText("通过并发布").click();
@@ -73,7 +73,7 @@ test("HTML 草稿、预览、审核、SDK 记分、ZIP 更新与下架",async({p
   await button("关闭").click();
   await page.getByText("大厅",{exact:true}).click();
   await button("我的投稿").click();
-  await button("上传新版").click();
+  await card.getByRole("button",{name:"上传新版",exact:true}).click();
   const zip=new ZipWriter(new Uint8ArrayWriter(),{useWebWorkers:false});
   await zip.add("index.html",new TextReader('<script src="js/play.js"></script>'));
   await zip.add("js/play.js",new TextReader("document.write('ZIP OK')"));
@@ -171,7 +171,7 @@ test("封面与作者昵称随游戏展示，修改资料后重新审核上架",
   await page.goto("/games");
   await button("投稿游戏").click();
   await page.getByLabel("游戏名称").fill(title);
-  await page.getByLabel("游戏封面").setInputFiles("public/games/encore/village.webp");
+  await page.getByLabel("游戏封面").setInputFiles("public/spring.webp");
   await expect(page.getByAltText("封面预览")).toBeVisible();
   await page.getByLabel("HTML 或 ZIP").setInputFiles({
     name:"town.html",mimeType:"text/html",buffer:Buffer.from("<p>Treasure</p>")

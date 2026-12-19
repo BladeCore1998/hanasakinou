@@ -5,17 +5,17 @@ export const game = z.object({
   id:z.string(), version:z.string(), title:z.string(), description:z.string(), reason:z.string(),
   author_nickname:z.string().nullable(), cover_url:z.string().nullable(), hide_request:z.string().nullable().optional(),
   state:z.enum(["uploading","draft","pending","approved","rejected"]),
-  verified:z.boolean(), live:z.boolean(), created:z.number(), expired:z.boolean().optional(),
+  live:z.boolean(), created:z.number(), expired:z.boolean().optional(),
 });
 export type Game = z.infer<typeof game>;
 export type GameDetails = Pick<Game,"title"|"description"> & {cover?:string|null};
 export const editDetails = (user:string,version:string,data:GameDetails) =>
   request("games/versions/"+version+"/details",game,"POST",data,user);
 const entry = z.object({
-  name:z.string(), value:z.number(), rank:z.number().nullable(), tier:z.number().optional(), gap:z.number().optional()
+  name:z.string(), value:z.number(), rank:z.number().nullable()
 });
 const board = z.object({
-  entries:z.array(entry), mine:entry.nullable(), nickname:z.string().nullable().optional(), album:z.number().optional()
+  entries:z.array(entry), mine:entry.nullable()
 });
 export const catalog = () => request("games", game.array());
 export const localPreview = (user:string) => request("games/local-preview",

@@ -48,12 +48,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - image: front
-            contexts: ""
-          - image: backend
-            # 官方游戏离线构建，服务端只分发成品并运行固定验分脚本。
-            contexts: gamefront=./front
+        image: [front, backend]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -88,7 +83,6 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: ./${{ matrix.image }}
-          build-contexts: ${{ matrix.contexts }}
           platforms: ${{ inputs.platforms || 'linux/amd64' }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}

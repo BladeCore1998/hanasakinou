@@ -57,8 +57,7 @@ test("首页卡片直达小游戏", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("main").getByRole("link", { name: /小游戏/ }).click();
   await expect(page).toHaveURL(/\/games$/);
-  await page.getByRole("article").filter({hasText:"花咲浓的圣诞返场"}).getByRole("link", { name: "开始游戏" }).click();
-  await expect(page.frameLocator(".gh-player iframe").getByRole("button", { name: "免登录试玩" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "小游戏大厅" })).toBeVisible();
 });
 
 test("首页不读取歌单，进入歌单后可重试失败请求", async ({ page }) => {

@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 // 避免错误截图包含临时验证码。只在没有表单值时显式留图。
 test.use({ screenshot: "off", hasTouch: true, viewport: { width: 390, height: 844 }, actionTimeout:15000 });
 
-async function verifyEmail(page: Page, password: string, email = "encore@example.com") {
+async function verifyEmail(page: Page, password: string, email = "member-reset@example.com") {
   await page.getByLabel("邮箱", { exact: true }).fill(email);
   await page.getByRole("button", { name: "获取验证码" }).click();
   await expect(page.getByRole("status")).toContainText("本地预览", { timeout: 15000 });
@@ -69,44 +69,17 @@ test("普通用户在我的账号修改密码并用新密码登录", async ({ pa
   await expect(page.getByText("退出登录")).toBeVisible();
 });
 
-test("邮箱注册、开局合成、暂停、改密、重新登录", async ({ page }, info) => {
+test("邮箱注册、改密、重新登录", async ({ page }, info) => {
   test.setTimeout(80000);
   const password = randomBytes(32).toString("hex");
   await page.goto("/about");
   await expect(page.locator("h1")).toHaveText("花咲浓Official");
   await page.screenshot({ path: info.outputPath("about.png"), fullPage: true });
-  await page.getByRole("link", { name: "小游戏" }).click();
-  await page.getByRole("article").filter({hasText:"花咲浓的圣诞返场"}).getByRole("link", {name:"开始游戏"}).click();
-  const game = page.frameLocator(".gh-player iframe");
-  await expect(game.getByRole("button", { name: "登录挑战" })).toBeVisible();
-  await expect(game.getByRole("button", { name: "免登录试玩" })).toBeVisible();
-  await expect(game.locator("canvas")).toHaveCount(0);
-  await page.screenshot({ path: info.outputPath("games.png"), fullPage: true });
-  await game.getByRole("button", { name: "登录挑战" }).click();
+  await page.goto("/account");
   await page.getByRole("button", { name: "邮箱注册" }).click();
   await page.screenshot({ path: info.outputPath("register.png"), fullPage: true });
   await verifyEmail(page, password);
   await page.getByRole("button", { name: "注册", exact: true }).click();
-  await game.getByRole("button", { name: "开始游戏" }).click({ timeout: 12000 });
-  const board = game.locator("canvas");
-  await expect(game.getByRole("button", { name: "暂停" })).toBeEnabled({timeout: 12000});
-  await board.tap();
-  await board.press("Space", { delay: 50 });
-  await expect(async () => {
-    if ((await game.getByTestId("score").textContent()) === "0") await board.press("Space");
-    await expect(game.getByTestId("score")).toHaveText("10", { timeout: 1200 });
-  }).toPass({timeout: 4500});
-  await expect(game.getByText(/第一盏花灯亮啦/)).toBeVisible();
-  await page.screenshot({ path: info.outputPath("gameplay.png"), fullPage: true });
-  await game.locator("body").evaluate(() => window.dispatchEvent(new Event("blur")));
-  await game.getByText("继续游戏").click();
-  await game.getByRole("button", {name:"暂停"}).click();
-  await game.getByText("继续游戏").click();
-  await board.press("Escape");
-  await game.getByText("结束本局").click();
-  await expect(game.getByText("演出谢幕")).toBeVisible();
-  await expect(game.getByText("成绩已同步")).toBeVisible();
-  await page.getByRole("link", { name:"我的账号" }).click();
   await page.getByText("退出登录").click();
   await page.getByText("忘记密码？").click();
   const updated = randomBytes(4).toString("hex");

@@ -130,12 +130,3 @@ export const register = (email: string, code: string, password: string) =>
   request("auth/register", viewer, "POST", { email, code, password });
 export const resetPassword = (email: string, code: string, password: string) =>
   request("auth/reset-password", z.object({ reset: z.literal(true) }), "POST", { email, code, password });
-export const startEncore = (username: string, nickname?: string) =>
-  request("games/encore/start", z.object({
-    sequence: z.array(z.number().int().min(1).max(3)).min(2), id: text, nickname: text, album: z.number(),
-  }), "POST", { nickname }, username);
-
-export type Recording = { id: string; moves: [number, number][]; ticks: number; checkpoint: boolean };
-export const settleEncore = (username: string, recording: Recording) =>
-  request("games/encore/settle", z.object({ score: z.number().nullable(), speed: z.number().nullable() }),
-    "POST", recording, username);

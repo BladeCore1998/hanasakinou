@@ -13,6 +13,132 @@ VERSIONS = GAMES + "/versions"
 FILE = {"path": "index.html", "size": 4}
 
 
+def test_history_keeps_live_and_three_reviewed_versions(client, bucket):
+    sign_in(client, admin=True)
+    game_id = None
+
+    def upload(title, state):
+        nonlocal game_id
+        row = client.post(VERSIONS, json=dict(title=title, game_id=game_id,
+                                               files=[FILE], cover=picture())).json()
+        game_id = row["id"]
+        base = VERSIONS + "/" + row["version"]
+        assert client.put(base + "/files/0", content=b"play").is_success
+        if state != "uploading":
+            assert client.post(base + "/author?action=finish").is_success
+        if state not in ("uploading", "draft"):
+            assert client.post(base + "/author?action=submit").is_success
+        if state in ("publish", "reject"):
+            assert client.post(base + "/review", json={"action": state}).is_success
+        return row
+
+    live = upload("线上", "publish")
+    old = upload("最旧退回", "reject")
+    for state in ("uploading", "draft", "pending"):
+        upload(state, state)
+    for i in range(3):
+        upload(str(i), "reject")
+    assert {v["title"] for v in client.get(VERSIONS).json()} == {
+        "线上", "0", "1", "2", "uploading", "draft", "pending"
+    }
+    assert client.get(GAMES).json()[0]["version"] == live["version"]
+    assert client.get(old["cover_url"]).status_code == 404
+    assert not any(old["version"] in obj.key for obj in bucket.objects.all())
+    assert len(list(bucket.objects.all())) == 14
+    # 下架后原线上版本也进入历史集合，按创建时间淘汰最旧记录。
+    base = VERSIONS + "/" + live["version"]
+    assert client.post(base + "/review", json={"action": "hide"}).is_success
+    assert client.get(base + "/launch").status_code == 404
+    assert {v["title"] for v in client.get(VERSIONS).json()} == {
+        "0", "1", "2", "uploading", "draft", "pending"
+    }
+
+
+def test_history_rollback_shared_build_and_cleanup_retry(client, bucket, tmp_path):
+    from botocore.stub import Stubber
+
+    sign_in(client, admin=True)
+    first = client.post(VERSIONS, json=dict(title="初版", files=[FILE], cover=picture())).json()
+    gid, original = first["id"], first["version"]
+    key = f"games/builds/{original}/0"
+
+    def publish(vid):
+        r = client.post(f"{VERSIONS}/{vid}/review", json={"action": "publish"})
+        assert r.is_success and r.json()["live"]
+
+    def submit(vid):
+        base = f"{VERSIONS}/{vid}"
+        assert client.put(base + "/files/0", content=b"play").is_success
+        assert client.post(base + "/author?action=finish").is_success
+        assert client.post(base + "/author?action=submit").is_success
+
+    def upload(n):
+        data = dict(title=f"新版{n}", files=[FILE], game_id=gid)
+        vid = client.post(VERSIONS, json=data).json()["version"]
+        submit(vid)
+        return vid
+
+    submit(original)
+    publish(original)
+    revision = client.post(f"{VERSIONS}/{original}/details", json={"title": "改名"}).json()
+    shared = revision["version"]
+    publish(shared)
+    newer = [upload(n) for n in range(3)]
+    for vid in newer:
+        publish(vid)
+    assert client.get(f"{VERSIONS}/{original}/launch").status_code == 404
+    assert client.get(first["cover_url"]).status_code == 404
+    assert client.get(revision["cover_url"]).is_success
+    publish(shared)
+    url = client.get(GAMES + "/" + gid + "/launch").json()["url"]
+    assert client.get(url).content == b"play"
+    assert len(client.get(VERSIONS).json()) == 4
+    uploaded = upload(4)
+    with Stubber(client.app.state.objects.client) as fault:
+        fault.add_client_error("delete_object", service_error_code="ServiceUnavailable",
+                               http_status_code=503)
+        publish(uploaded)
+        fault.assert_no_pending_responses()
+    assert client.get(f"{VERSIONS}/{shared}/launch").status_code == 404
+    assert bucket.Object(key).get()["Body"].read() == b"play"
+    game_files.sweep_history(client.app.state.engine, tmp_path, client.app.state.objects)
+    assert not any(obj.key == key or shared in obj.key for obj in bucket.objects.all())
+    assert len(list(bucket.objects.all())) == 4
+
+
+def test_sweep_existing_history_protects_unpublished_shared_build(client, tmp_path):
+    from sqlalchemy.orm import Session
+    from app.models import Game, GameVersion
+
+    sign_in(client, admin=True)
+    seed = client.post(VERSIONS, json={"title": "未完成", "files": [FILE]}).json()
+    gid = seed["id"]
+    # Simulate a pre-upgrade game with no live version and a pending metadata edit.
+    with Session(client.app.state.engine) as db:
+        assert db.get(Game, gid).published is None
+        for i in range(5):
+            vid = f"{i+1:032x}"
+            folder = tmp_path / vid
+            folder.mkdir()
+            (folder / "0").write_bytes(b"play")
+            db.add(GameVersion(id=vid, game_id=gid, title=f"历史{i}", description="",
+                               files=[FILE], state="approved", created=i))
+        shared = "f" * 32
+        db.add(GameVersion(id=shared, game_id=gid, title="改名", description="",
+                           files=[FILE], state="pending", build_id=f"{1:032x}", created=10))
+        db.commit()
+    game_files.sweep_history(client.app.state.engine, tmp_path, client.app.state.objects)
+    assert {v["title"] for v in client.get(VERSIONS).json()} == {
+        "未完成", "改名", "历史2", "历史3", "历史4"
+    }
+    assert not (tmp_path / f"{2:032x}").exists()
+    base = f"{VERSIONS}/{shared}"
+    assert client.get(client.get(base + "/launch").json()["url"]).content == b"play"
+    assert client.post(base + "/author?action=withdraw").is_success
+    assert client.delete(base + "?state=draft").is_success
+    assert not (tmp_path / f"{1:032x}").exists()
+
+
 def test_upload_queue():
     async def run():
         slots = game_files.UploadSlots(1, 2)
@@ -52,6 +178,36 @@ def test_upload_timeout_releases_capacity(client, tmp_path):
     assert client.put(target, content=b"test").status_code == 200
 
 
+def test_storage_outage_preserves_resume_offset(client, bucket):
+    sign_in(client)
+    data = {"title": "重试", "files": [FILE]}
+    vid = client.post(VERSIONS, json=data).json()["version"]
+    base = f"{VERSIONS}/{vid}"
+    assert client.put(base + "/files/0?offset=0", content=b"te").status_code == 200
+    bucket.delete()
+    assert client.put(base + "/files/0?offset=2", content=b"st").status_code == 503
+    assert client.get(base + "/progress").json()[0]["offset"] == 2
+    assert client.post(base + "/author?action=finish").status_code == 409
+    bucket.create()
+    assert client.put(base + "/files/0?offset=2", content=b"st").status_code == 200
+    assert client.post(base + "/author?action=finish").status_code == 200
+    assert client.delete(base + "?state=draft").status_code == 200
+    assert not list(bucket.objects.all())
+
+
+def test_finish_adopts_complete_local_upload_after_upgrade(client, bucket, tmp_path):
+    sign_in(client)
+    vid = client.post(VERSIONS, json={"title": "升级前上传", "files": [FILE]}).json()["version"]
+    folder = tmp_path / vid
+    folder.mkdir()
+    (folder / "0").write_bytes(b"test")
+    base = f"{VERSIONS}/{vid}"
+    assert client.get(base + "/progress").json()[0]["complete"]
+    assert client.post(base + "/author?action=finish").status_code == 200
+    assert bucket.Object(f"games/builds/{vid}/0").get()["Body"].read() == b"test"
+    assert client.get(client.get(base + "/launch").json()["url"]).content == b"test"
+
+
 def test_game_schema_matches_models(database):
     command.upgrade(database, "head")
     command.check(database)
@@ -60,7 +216,8 @@ def test_game_schema_matches_models(database):
 
 
 def test_catalog_and_limits(client):
-    assert client.get(GAMES).json()[0]["id"] == "encore"
+    assert client.get(GAMES).json() == []
+    assert client.get(GAMES + "/encore/launch").status_code == 404
     assert client.post(VERSIONS, json={"title":"A", "files":[FILE]}).status_code == 401
     sign_in(client)
     def create(*sizes):
@@ -74,7 +231,7 @@ def test_catalog_and_limits(client):
         assert client.post(VERSIONS, json={"title":"A","files":[FILE,dict(FILE,path=name)]}).status_code == 422
 
 
-def test_cover_and_public_author_follow_publication(client, tmp_path):
+def test_cover_and_public_author_follow_publication(client, tmp_path, bucket):
     client.app.state.settings.game_storage = str(tmp_path)
     sign_in(client)
     client.patch("/api/v1/me", json={"nickname": "花灯作者"})
@@ -89,6 +246,13 @@ def test_cover_and_public_author_follow_publication(client, tmp_path):
     url = mine["cover_url"]
     cover = client.get(url)
     assert cover.headers["content-type"] == "image/webp"
+    key = f"games/covers/{mine['version']}/{url.split('/')[-1]}.webp"
+    assert bucket.Object(key).get()["Body"].read() == cover.content
+    preview = client.get(base + "/launch").json()["url"]
+    part = client.get(preview, headers={"Range": "bytes=1-2"})
+    assert part.status_code == 206 and part.content == b"es"
+    assert part.headers["content-range"] == "bytes 1-2/4"
+    assert client.get(preview.replace(preview.split("/")[-2], "live")).status_code == 404
     client.post(base + "/author?action=submit")
     client.patch("/api/v1/me", json={"nickname": "花灯新名"})
     client.post("/api/v1/logout")
@@ -99,7 +263,7 @@ def test_cover_and_public_author_follow_publication(client, tmp_path):
     assert client.get(pending["cover_url"]).content == cover.content
     client.post(base + "/review", json={"action": "publish"})
     client.post("/api/v1/logout")
-    public = client.get(GAMES).json()[1]
+    public = client.get(GAMES).json()[0]
     assert public["author_nickname"] == "花灯新名" and "reader" not in str(public)
     assert client.get(public["cover_url"]).content == cover.content
 
@@ -124,17 +288,17 @@ def test_edit_details_requires_fresh_review_and_reuses_files(client, tmp_path):
     assert pending["state"] == "pending" and pending["id"] == live["id"]
     assert not pending["live"] and pending["version"] != live["version"]
     assert client.get(pending["cover_url"]).content == client.get(live["cover_url"]).content
-    assert client.get(GAMES).json()[1] == live
+    assert client.get(GAMES).json()[0] == live
     update = f"{VERSIONS}/{pending['version']}"
     assert client.put(update + "/files/0", content=b"oops").status_code == 403
     assert client.get(client.get(update + "/launch").json()["url"]).content == b"play"
     client.post(update + "/review", json={"action": "reject", "reason": "请改说明"})
-    assert client.get(GAMES).json()[1] == live
+    assert client.get(GAMES).json()[0] == live
     revised = client.post(update + "/details", json=dict(edit, description="点击开始", cover=None)).json()
     assert revised["state"] == "pending" and not revised["reason"]
     new = f"{VERSIONS}/{revised['version']}"
     client.post(new + "/review", json={"action": "publish"})
-    public = client.get(GAMES).json()[1]
+    public = client.get(GAMES).json()[0]
     assert public["title"] == "改名" and public["description"] == "点击开始"
     assert public["cover_url"] is None
     assert client.get(old_link).status_code == 404
@@ -163,14 +327,22 @@ def test_new_build_can_keep_only_its_own_games_cover(client, tmp_path):
 def test_fixed_game_host_and_version_path(client):
     client.app.state.settings.game_domain = "test-game.hanasakinou.cn"
     origin = "https://test-game.hanasakinou.cn"
-    path = "/play/encore-v1/live/index.html"
-    for endpoint in ("/encore/launch", "/versions/encore-v1/launch"):
+    sign_in(client, admin=True)
+    draft = client.post(VERSIONS, json={"title": "独立游戏", "files": [FILE]}).json()
+    vid = draft["version"]
+    base = f"{VERSIONS}/{vid}"
+    client.put(base + "/files/0", content=b"test")
+    client.post(base + "/author?action=finish")
+    client.post(base + "/author?action=submit")
+    client.post(base + "/review", json={"action": "publish"})
+    path = f"/play/{vid}/live/index.html"
+    for endpoint in (f"/{draft['id']}/launch", f"/versions/{vid}/launch"):
         assert client.get(GAMES + endpoint).json()["url"] == origin + path
     sdk = path.replace("index.html", "hana-sdk.js")
     assert client.get(origin + sdk).status_code == 200
     assert client.get(sdk).status_code == 404
     assert client.get(origin + GAMES).status_code == 404
-    assert client.get("https://encore-v1.test-game.hanasakinou.cn" + sdk).status_code == 404
+    assert client.get(f"https://{vid}.test-game.hanasakinou.cn" + sdk).status_code == 404
     assert client.get(origin + "/play/live/halo.js").status_code == 404
 
 
@@ -242,10 +414,10 @@ def test_release_sdk_and_withdrawal(client, tmp_path):
     assert review("hide").status_code == 200
     assert score(30).status_code == 403
     assert client.get(public).status_code == 404
-    assert len(client.get(GAMES).json()) == 1
+    assert client.get(GAMES).json() == []
 
 
-def test_cleanup_keeps_complete_versions(client, tmp_path):
+def test_cleanup_keeps_complete_versions(client, tmp_path, bucket):
     from sqlalchemy.orm import Session
     from app.models import GameVersion
     from app.services.game_files import discard_incomplete
@@ -262,13 +434,13 @@ def test_cleanup_keeps_complete_versions(client, tmp_path):
         for vid in (old, draft):
             db.get(GameVersion, vid).created = 1
         db.commit()
-        discard_incomplete(db, tmp_path)
+        discard_incomplete(db, tmp_path, client.app.state.objects)
         assert db.get(GameVersion, old) is None and not (tmp_path / old).exists()
         assert db.get(GameVersion, draft).state == "draft"
-        assert (tmp_path / draft / "0").read_bytes() == b"test"
+        assert [item.key for item in bucket.objects.all()] == [f"games/builds/{draft}/0"]
 
 
-def test_resume_cancel_and_no_daily_limit(client, tmp_path):
+def test_resume_cancel_and_no_daily_limit(client, tmp_path, bucket):
     import hashlib
     from sqlalchemy.orm import Session
     from app.models import Game
@@ -289,7 +461,8 @@ def test_resume_cancel_and_no_daily_limit(client, tmp_path):
     assert client.put(target + "?offset=0", content=b"ab").status_code == 409
     assert client.put(target + "?offset=2", content=b"st").status_code == 200
     assert client.get(base + "/progress").json()[0]["complete"]
-    assert (tmp_path / vid / "0").read_bytes() == b"test"
+    assert bucket.Object(f"games/builds/{vid}/0").get()["Body"].read() == b"test"
+    assert not (tmp_path / vid / "0").exists()
     assert client.put(target + "?offset=4", content=b"a").status_code == 413
     client.post("/api/v1/logout")
     sign_in(client, "someone")

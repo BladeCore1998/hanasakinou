@@ -20,7 +20,7 @@ export async function preparePreview(user:string, files:File[]) {
 }
 
 export type Preview = Awaited<ReturnType<typeof preparePreview>>;
-const game = {id:"",version:"",title:"本地试玩",live:false,verified:false};
+const game = {id:"",version:"",title:"本地试玩",live:false};
 const unavailable = "无法启动本地试玩，请检查游戏域设置，或上传草稿后预览。";
 
 export function LocalPreview({preview,user,close}:{preview:Preview;user:string;close:()=>void}) {

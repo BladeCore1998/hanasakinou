@@ -86,7 +86,7 @@ uv run --env-file .env.test uvicorn app.main:app --host 127.0.0.1 --port 8000 --
 | Redis | 使用默认用户和 `REDIS_HOST`、`REDIS_PORT` 连接。`REDIS_DB` 可选 0 至 15。`REDIS_PASSWORD` 留空或省略时关闭认证，设置后 Redis 和健康检查使用同一密码。 |
 | RustFS | `RUSTFS_ENDPOINT` 留空时 API 使用容器内 S3 地址，也可填写完整的 HTTP 或 HTTPS 地址。`RUSTFS_REGION` 和 `RUSTFS_BUCKET` 设置区域和桶名。`RUSTFS_CONSOLE_ENABLE=true` 默认启用管理控制台。 |
 
-在服务器本机打开 [RustFS 管理控制台](http://127.0.0.1:9001)，选择 [Key Login](https://docs.rustfs.com/en/administration/console)，使用 `docker/.env` 的 `RUSTFS_ACCESS_KEY` 作为管理员账号、`RUSTFS_SECRET_KEY` 作为密码。新部署需自行设置这两个值。API 使用独立的 `RUSTFS_APP_ACCESS_KEY` 和 `RUSTFS_APP_SECRET_KEY`，目前可留空。
+在服务器本机打开 [RustFS 管理控制台](http://127.0.0.1:9001)，选择 [Key Login](https://docs.rustfs.com/en/administration/console)，使用 `docker/.env` 的 `RUSTFS_ACCESS_KEY` 作为管理员账号、`RUSTFS_SECRET_KEY` 作为密码。新部署需自行设置这两个值。小游戏 API 需要独立的 `RUSTFS_APP_ACCESS_KEY` 和 `RUSTFS_APP_SECRET_KEY`，仅授予相应私有桶 `games/*` 下对象的读、写、删除权限。测试与正式环境各自配置。
 
 Compose 按项目名 `hanasakinou` 管理三个命名卷，沿用原有卷名。更换桶名会初始化新桶，已有对象需单独迁移。
 
@@ -94,7 +94,7 @@ Compose 按项目名 `hanasakinou` 管理三个命名卷，沿用原有卷名。
 
 ## 小游戏资源
 
-发布前在 `.env` 设置与主站分开的固定游戏主机名 `GAME_DOMAIN`（不带协议或路径），为该主机配置 DNS、HTTPS 和 [Nginx 游戏虚拟主机](../deploy/nginx.conf.example)。API 使用命名卷 `game-files` 保存投稿，备份 MySQL 时同时保存该卷。[接入与部署说明](../docs/小游戏接入与部署.md)列出本地预览、清理与构建步骤。
+发布前在 `.env` 设置与主站分开的固定游戏主机名 `GAME_DOMAIN`（不带协议或路径），为该主机配置 DNS、HTTPS 和 [Nginx 游戏虚拟主机](../deploy/nginx.conf.example)。API 使用 RustFS 私有桶保存投稿文件与封面，命名卷 `game-files` 保留断点续传分块和历史文件。备份 MySQL 时同时保存桶和卷。升级时按[迁移已有投稿](../docs/小游戏接入与部署.md#迁移已有投稿)操作。
 
 上传参数可在测试站 `docker/.env.test` 和正式站 `docker/.env` 分开设置。已有配置不填这两项也会采用下面的默认值。
 

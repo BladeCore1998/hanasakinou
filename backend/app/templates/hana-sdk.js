@@ -26,8 +26,5 @@
     saveProgress: value => call("saveProgress", {value}),
     rankings: (kind = "score") => call("rankings", {kind}),
     submitScore: (value, kind = "score", nickname) => call("score", {value, kind, nickname}),
-    start: nickname => call("start", {nickname}),
-    settle: recording => call("settle", recording),
-    saveLocal: (key, value, guest) => call("saveLocal", {key, value, guest}),
   });
 })();
