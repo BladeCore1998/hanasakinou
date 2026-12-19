@@ -223,8 +223,18 @@ test("检修时前台关闭，后台仍可预览和审核投稿",async({page})=>
   await page.goto(maintenance.origin+"/admin");
   await button(page,"游戏审核").click();
   await expect(page).toHaveURL(maintenance.origin+"/admin/games");
+  await expect(page.locator(".admin-heading h1")).toHaveText("游戏审核");
+  await expect(button(page,"游戏审核")).toHaveAttribute("aria-pressed","true");
+  await expect(button(page,"退出登录")).toBeVisible();
+  await button(page,"用户管理").click();
+  await expect(page.getByText("当前账号")).toBeVisible();
+  await button(page,"游戏审核").click();
+  await page.setViewportSize({width:320,height:640});
+  await expect(card).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
   await card.getByText("预览").click();
   await expect(page.frameLocator(".gh-player iframe").getByText("Maintenance preview")).toBeVisible();
+  await expect(page.locator(".admin-heading")).toHaveCount(0);
   await page.getByRole("link",{name:"返回审核"}).click();
   await card.getByText("通过并发布").click();
   await expect(card).toHaveCount(0);
@@ -233,11 +243,13 @@ test("检修时前台关闭，后台仍可预览和审核投稿",async({page})=>
   await card.getByText("开始游戏").click();
   await expect(page.frameLocator(".gh-player iframe").getByText("Maintenance preview")).toBeVisible();
   await page.getByRole("link",{name:"返回审核"}).click();
+  await expect(button(page,"上架管理")).toHaveAttribute("aria-pressed","true");
   await page.getByRole("link",{name:"返回后台"}).click();
   await button(page,"退出登录").click();
   await expect(page.locator("#identity")).toBeVisible();
   await page.goto(maintenance.origin+"/admin/games");
-  await expect(page.getByLabel("管理员账号")).toBeVisible();
+  await expect(page.locator(".admin-page .panel").getByLabel("管理员账号")).toBeVisible();
+  await expect(button(page,"登录")).toBeInViewport();
   await expect(card).toHaveCount(0);
 });
 

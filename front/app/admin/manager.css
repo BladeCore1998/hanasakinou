@@ -87,13 +87,34 @@
 .manager input::placeholder { color: #77667e; }
 .manager :focus-visible, .upload-label:focus-within { outline: 2px solid #8256b3; outline-offset: 2px; }
 .manager .search input:focus-visible { outline: none; }
-.manager .song-filters, .manager .row-actions, .song-filters button, .row-actions button {
+.manager .manager-filters, .manager .row-actions, .manager-filters button, .row-actions button {
   display: flex; align-items: center; gap: 6px;
 }
-.manager .song-filters { gap: 20px; border-bottom: 1px solid var(--line); margin: 12px 0 2px; }
-.song-filters button { min-height: 42px; padding: 0 3px; border-bottom: 2px solid transparent; }
-.song-filters button[aria-pressed=true] { color: #623194; font-weight: 600; border-color: #996cbe; }
-.song-filters span, .song-state { font-variant-numeric: tabular-nums; font-size: 13px; }
+.manager .manager-filters { gap: 20px; border-bottom: 1px solid var(--line); margin: 12px 0 2px; }
+.manager-filters button { min-height: 42px; padding: 0 3px; border-bottom: 2px solid transparent; }
+.manager-filters button[aria-pressed=true] { color: #623194; font-weight: 600; border-color: #996cbe; }
+.manager-filters span, .song-state { font-variant-numeric: tabular-nums; font-size: 13px; }
+.game-review > .hint { margin: 14px 0; }
+.game-review .gh-grid { display: block; margin: 0; }
+.game-review .gh-card {
+  display: grid; grid-template-columns: minmax(150px, 26%) minmax(0, 1fr);
+  align-items: start; gap: 20px; padding: 20px 0; border: 0; border-radius: 0; box-shadow: none;
+}
+.game-review .gh-card + .gh-card { border-top: 1px solid var(--line); }
+.game-review .gh-cover { height: auto; aspect-ratio: 16 / 9; border-radius: 14px; }
+.game-review .gh-cover span { top: 8px; left: 8px; }
+.game-review .gh-body { padding: 0; }
+.game-review .gh-body > small { color: var(--muted); margin-bottom: 0; }
+.game-review h2 { font: var(--section-title); font-size: 19px; margin: 3px 0; }
+.game-review .gh-body p { margin: 8px 0; }
+.game-review .gh-actions :is(a,button) { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; }
+.game-review .gh-actions :is(a,button):not(.solid) { padding: 8px; border-radius: 9px; color: var(--accent); }
+.game-review .gh-actions :is(a,button):not(.solid):hover { background: var(--tint); }
+.game-review .gh-actions svg { width: 16px; height: 16px; }
+@media (max-width: 600px) {
+  .game-review .gh-card { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .game-review .gh-actions { gap: 4px; }
+}
 .song-state { color: #945126; min-width: 78px; }
 .song-state[data-live=true] { color: #426b66; }
 .manager .managed-song { padding-block: 10px; }
@@ -130,8 +151,8 @@
   .managed-song .song-state { min-width: 0; text-align: right; }
   .manager .row-actions { width: 100%; justify-content: space-between; gap: 0; }
   .row-actions button { padding: 0 7px; }
-  .manager .song-filters { gap: 4px; justify-content: space-between; flex-wrap: wrap; }
-  .song-filters button { padding: 0; font-size: 13px; gap: 3px; }
+  .manager .manager-filters { gap: 4px; justify-content: space-between; flex-wrap: wrap; }
+  .manager-filters button { padding: 0; font-size: 13px; gap: 3px; }
 }
 @media (max-width: 560px) {
   .library-tools { display: grid; grid-template-columns: 1fr 1fr; }

@@ -1,10 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
-import { useState, type PointerEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState, type PointerEvent, type ReactNode } from "react";
 import { useSWRConfig } from "swr";
-import { FileSpreadsheet, GripVertical, Music2, Pin, Plus, UsersRound } from "lucide-react";
+import { FileSpreadsheet, Gamepad2, GripVertical, Music2, Pin, Plus, UsersRound } from "lucide-react";
 import { changeSong, deleteSong, moveSong, useManagedSongs, useViewer, type Song } from "@/services/api";
 import { matches, pageSize, pageOf, Pagination, SongCover, SongSearch } from "@/components/song-tools";
 import { Retry } from "@/components/account";
@@ -108,7 +108,7 @@ function SongManager({username}: {username: string}) {
         <Plus size={16}/>新增歌曲
       </button>
     </div>
-    <div className="song-filters" role="group" aria-label="筛选歌曲">
+    <div className="manager-filters" role="group" aria-label="筛选歌曲">
       {filters.map(value=><button key={value} aria-pressed={filter===value}
         onClick={()=>{setFilter(value);setPage(1);}}>{value}<span>{groups[value].length}</span></button>)}
     </div>
@@ -165,17 +165,18 @@ function SongManager({username}: {username: string}) {
   </>;
 }
 
-export function Editor() {
+export function Editor({ review }: { review?: ReactNode }) {
   const router = useRouter();
+  const params = useSearchParams();
   const { data, error } = useViewer();
-  const [users,setUsers] = useState(false);
+  const users = !review && params.get("tab") === "users";
   if (error || !data?.admin || !data.username) return null;
   return <div className="manager" key={data.username}>
     <div className="manager-tabs">
-      <button aria-pressed={!users} onClick={()=>setUsers(false)}><Music2 size={17}/>歌单管理</button>
-      <button aria-pressed={users} onClick={()=>setUsers(true)}><UsersRound size={17}/>用户管理</button>
-      <button onClick={()=>router.push("/admin/games")}>游戏审核</button>
+      <button aria-pressed={!users && !review} onClick={()=>router.push("/admin")}><Music2 size={17}/>歌单管理</button>
+      <button aria-pressed={users} onClick={()=>router.push("/admin?tab=users")}><UsersRound size={17}/>用户管理</button>
+      <button aria-pressed={!!review} onClick={()=>router.push("/admin/games")}><Gamepad2 size={17}/>游戏审核</button>
     </div>
-    {users ? <Users username={data.username}/> : <SongManager username={data.username}/>}
+    {review ?? (users ? <Users username={data.username}/> : <SongManager username={data.username}/>)}
   </div>;
 }

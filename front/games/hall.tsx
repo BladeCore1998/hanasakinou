@@ -3,11 +3,10 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentType, type ReactElement } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { ArrowRight, Upload, FolderOpen, ImagePlus, UserRound, X, Sparkles, Play, Link2 } from "lucide-react";
 import { useViewer } from "@/services/api";
-import { Account } from "@/components/account";
 import { Pagination } from "@/components/song-tools";
 import { listGames, decide, editDetails, removeVersion, type Game, type GameView, type VersionSummary } from "@/services/games";
 import { Player } from "./player";
@@ -202,7 +201,7 @@ function Card({item,view,moderation,update,act,busy}:{
       {requested && <small className="gh-request">申请下架 · {item.hide_request || "未填写原因"}</small>}
       {uploading && !expired && <small>可续传至 {new Date((item.created+86400)*1000).toLocaleString("zh-CN")}</small>}
       <div className="gh-actions">
-        {!uploading && <Link className="gh-primary" href={path+(item.live?"?game="+item.id:"?preview="+item.version)}><Play size={16} fill="currentColor"/>{item.live?"开始游戏":"预览"}<ArrowRight/></Link>}
+        {!uploading && <Link className={moderation?"solid":"gh-primary"} href={path+(item.live?"?game="+item.id:"?preview="+item.version)}><Play size={16} fill="currentColor"/>{item.live?"开始游戏":"预览"}<ArrowRight/></Link>}
         {item.live && <Share id={item.id}/>}
         {view==="review" && <>
           <button disabled={busy} onClick={()=>act("publish")}>通过并发布</button>
@@ -246,11 +245,12 @@ function Card({item,view,moderation,update,act,busy}:{
   </article>;
 }
 
-export function Hall({moderation=false}:{moderation?:boolean}) {
+export function Hall({reviewPanel: ReviewPanel}:{reviewPanel?:ComponentType<{review:ReactElement}>}) {
+  const moderation=!!ReviewPanel;
   const params=useSearchParams();
   const mode=params.has("game")?"game":params.has("preview")?"preview":"play";
   const version=params.get(mode);
-  const {data:viewer}=useViewer();
+  const {data:viewer,error:viewerError}=useViewer();
   const user=viewer?.username ?? undefined;
   const [tab,setTab]=useState<GameView>(moderation || params.has("review")?"review":"all");
   const [page,setPage]=useState(1);
@@ -261,15 +261,14 @@ export function Hall({moderation=false}:{moderation?:boolean}) {
   const view=!user || ((tab==="review" || tab==="manage") && !viewer?.admin)?"all":tab;
   const {mutate:invalidate}=useSWRConfig();
   const refresh=()=>invalidate(key=>Array.isArray(key) && key[0]==="games",undefined,{revalidate:true});
-  const restricted=moderation && !viewer?.admin;
+  const restricted=moderation && (viewerError || !viewer?.admin || !user);
   // 切换分类后刷新可能返回与缓存相同的列表，也要订阅请求结束状态。
   const {data,error,mutate,isValidating}=useSWR(version || restricted?null:["games",view,user,page],()=>listGames(view,page,user),
     {dedupingInterval:0});
-  if (restricted) return <section className="gh">
-    <div className="gh-head"><h1>游戏审核</h1><Link href="/admin">返回后台</Link></div>
-    <Account admin/>
-  </section>;
-  if (version) return <Player key={mode+version} version={version} mode={mode} moderation={moderation}/>;
+  if (version && !restricted) {
+    const player=<Player key={mode+version} version={version} mode={mode} moderation={moderation}/>;
+    return moderation ? <main>{player}</main> : player;
+  }
   async function act(item:Game,action:string,target?:VersionSummary) {
     if (!user || busy) return;
     const prompts:Record<string,string>={
@@ -300,13 +299,12 @@ export function Hall({moderation=false}:{moderation?:boolean}) {
     finally {setBusy(false);}
   }
   function switchTo(key:GameView) {setTab(key);setPage(1);setEditing(undefined);setNotice("");}
-  return <section className="gh" ref={hall} aria-busy={isValidating}>
-    {moderation ? <div className="gh-head"><h1>游戏审核</h1><Link href="/admin">返回后台</Link></div> :
-    <div className="gh-head"><div><small><Sparkles size={16}/> HANA ARCADE</small><h1>小游戏大厅</h1></div>
+  const list=<section className={moderation?"game-review":"gh"} ref={hall} aria-busy={isValidating}>
+    {!moderation && <div className="gh-head"><div><small><Sparkles size={16}/> HANA ARCADE</small><h1>小游戏大厅</h1></div>
       {user?<button className="gh-primary" onClick={()=>{setNotice("");setEditing({mode:"upload"});}}><Upload/>投稿游戏</button>:
         <Link className="gh-primary" href="/account">登录后投稿 <ArrowRight/></Link>}
     </div>}
-    <nav className="gh-actions" aria-label="游戏分类">
+    <nav className={moderation?"manager-filters":"gh-actions"} aria-label="游戏分类">
       {!moderation && <>
         <button aria-pressed={view==="all"} onClick={()=>switchTo("all")}>全部游戏</button>
         {user && <button aria-pressed={view==="mine"} onClick={()=>switchTo("mine")}>我的投稿</button>}
@@ -316,14 +314,14 @@ export function Hall({moderation=false}:{moderation?:boolean}) {
         <button aria-pressed={view==="manage"} onClick={()=>switchTo("manage")}>上架管理</button>
       </>}
     </nav>
-    {view==="manage" && <p>每款游戏只显示一次。下架后显示最近创建的已通过版本，展开历史版本可预览或切换。</p>}
+    {view==="manage" && <p className={moderation?"hint":undefined}>每款游戏只显示一次。下架后显示最近创建的已通过版本，展开历史版本可预览或切换。</p>}
     {!editing && view==="mine" && <p>每款游戏除当前上架版外，只保留最近创建的 3 个历史版本。已通过和已退回的版本合并计算，超出的旧版本会自动删除。</p>}
     {!editing && view==="mine" && <p>已上线的版本需先申请下架，下架后即可删除。</p>}
     {editing && user && <Submit key={user+editing.mode+editing.previous?.version} user={user} editor={editing}
       cancel={()=>{setEditing(undefined);void refresh();}} done={message=>{void refresh();switchTo("mine");setNotice(message);}}/>}
     {notice && <p role="status">{notice}</p>}
     {editing ? null : error ? <p role="alert">暂时无法加载游戏 <button onClick={()=>void mutate()}>重试</button></p> :
-      !data ? <p>加载中…</p> : !data.total ? <p>{{
+      !data ? <p>加载中…</p> : !data.total ? <p className={moderation?"empty":undefined}>{{
         review:"暂无待审核的投稿",manage:"暂无已通过的投稿",mine:"还没有投稿，上传你的第一款游戏吧。",all:"暂无已发布的游戏"
       }[view]}</p> : <>
         <div className="gh-grid">{data.items.map(item=><Card key={item.version} item={item} view={view} moderation={moderation} busy={busy}
@@ -335,4 +333,5 @@ export function Hall({moderation=false}:{moderation?:boolean}) {
         }}/>
       </>}
   </section>;
+  return ReviewPanel ? <ReviewPanel review={list}/> : list;
 }
