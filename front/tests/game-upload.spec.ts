@@ -3,16 +3,91 @@ import {ZipWriter, Uint8ArrayWriter, TextReader} from "@zip.js/zip.js";
 import {mkdir, writeFile} from "node:fs/promises";
 import {join} from "node:path";
 
+test("下架申请完成前切到投稿审核，空列表刷新后仍能显示",async({page})=>{
+  const button=(name:string)=>page.getByRole("button",{name,exact:true});
+  const live={id:"1",version:"1",version_number:1,title:"切换测试",description:"",reason:"",state:"approved",
+    created:1,live:true,author_nickname:null,cover_url:null};
+  await page.route("**/api/v1/me",route=>route.fulfill({json:{
+    username:"editor",nickname:"花",admin:true,email:null,avatar_url:null
+  }}));
+  let finish!:()=>void;
+  const submitted=new Promise<void>(resolve=>{finish=resolve;});
+  await page.route("**/api/v1/games**",async route=>{
+    const request=route.request();
+    if(request.method()==="POST") {
+      await submitted;
+      return route.fulfill({json:live});
+    }
+    const items=request.url().includes("review=true")?[]:[live];
+    await route.fulfill({json:{total:items.length,size:9,page:1,items}});
+  });
+  await page.goto("/games");
+  const empty=page.getByText("暂无待审核的投稿");
+  await button("投稿审核").click();
+  await expect(empty).toBeVisible();
+  await button("我的投稿").click();
+  page.once("dialog",d=>d.accept("测试"));
+  await button("申请下架").click();
+  const revisit=page.waitForResponse("**/games/versions?*review=true");
+  await button("投稿审核").click();
+  await revisit;
+  await expect(empty).toBeVisible();
+  const refreshed=page.waitForResponse("**/games/versions?*review=true");
+  finish();
+  await refreshed;
+  await expect(page.getByRole("status")).toContainText("已提交下架申请");
+  await expect(empty).toBeVisible();
+});
+
+test("小游戏分页、切换分类和删除末页最后一条投稿",async({page})=>{
+  await page.setViewportSize({width:375,height:800});
+  const button=(name:string)=>page.getByRole("button",{name,exact:true});
+  const games=Array.from({length:10},(_,i)=>({
+    id:String(i),version:String(i),version_number:1,title:"游戏"+i,description:"",reason:"",state:"approved",
+    created:1,live:true,author_nickname:null,cover_url:null
+  }));
+  const mine=games.map(game=>({...game,live:false,state:"pending"}));
+  await page.route("**/api/v1/me",route=>route.fulfill({json:{
+    username:"author",nickname:"作者",admin:false,email:null,avatar_url:null
+  }}));
+  await page.route("**/api/v1/games**",route=>{
+    const url=new URL(route.request().url());
+    if (route.request().method()==="DELETE") {
+      expect(url.pathname+url.search).toBe("/api/v1/games/versions/9?state=pending");
+      mine.pop();
+      return route.fulfill({json:{deleted:true}});
+    }
+    const items=url.pathname.endsWith("/versions")?mine:games;
+    const current=Math.min(Number(url.searchParams.get("page")),Math.ceil(items.length/9));
+    return route.fulfill({json:{total:items.length,size:9,page:current,items:items.slice((current-1)*9,current*9)}});
+  });
+  await page.goto("/games");
+  await expect(page.getByRole("article")).toHaveCount(9);
+  await expect(button("上一页")).toBeDisabled();
+  await button("下一页").click();
+  await expect(page.getByRole("article")).toContainText("游戏9");
+  await expect(button("下一页")).toBeDisabled();
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBe(375);
+  await button("我的投稿").click();
+  await expect(button("第 1 页")).toHaveAttribute("aria-current","page");
+  await button("第 2 页").click();
+  await expect(page.getByRole("article")).toContainText("游戏9");
+  page.once("dialog",d=>d.accept());
+  await button("删除投稿").click();
+  await expect(page.getByRole("article")).toHaveCount(9);
+  await expect(page.getByRole("group",{name:"分页"})).toHaveText("共 9 个");
+});
+
 test("缺少游戏封面时展示默认插画，选择和移除自定义封面会更新预览", async ({page})=>{
   const fallback="/wisteria/game-cover.webp";
-  const game={id:"a",version:"1",title:"星星",description:"",reason:"",state:"approved",
+  const game={id:"a",version:"1",version_number:1,title:"星星",description:"",reason:"",state:"approved",
     created:1,live:true,author_nickname:null,cover_url:null};
   await page.route("**/api/v1/me",route=>route.fulfill({json:{
     username:"artist",nickname:"画师",admin:false,email:null,avatar_url:null
   }}));
-  await page.route("**/api/v1/games",route=>route.fulfill({json:[
+  await page.route("**/api/v1/games?page=1",route=>route.fulfill({json:{page:1,size:9,total:2,items:[
     game,{...game,id:"b",version:"2",title:"春日",cover_url:"/spring.webp"}
-  ]}));
+  ]}}));
   await page.goto("/games");
   const cover=page.getByAltText("星星封面");
   await expect(cover).toHaveAttribute("src",fallback);
@@ -86,6 +161,8 @@ test("HTML 草稿、预览、审核、SDK 记分、ZIP 更新与下架",async({p
   await expect(page.getByRole("status")).toContainText("已提交审核");
   await button("投稿审核").click();
   await card.getByText("通过并发布").click();
+  await expect(card).toHaveCount(0);
+  await button("全部游戏").click();
   await card.getByText("开始游戏").click();
   await expect(game.locator("body")).toHaveAttribute("data-visits","1");
   await button("重新加载游戏").click();
@@ -115,7 +192,7 @@ test("HTML 草稿、预览、审核、SDK 记分、ZIP 更新与下架",async({p
   await card.getByText("预览").click({timeout:15000});
   await expect(game.getByText("ZIP OK")).toBeVisible();
   await page.getByText("大厅",{exact:true}).click();
-  await button("投稿审核").click();
+  await button("上架管理").click();
   page.once("dialog",dialog=>void dialog.accept());
   await card.getByText("下架").click();
   await expect(card.getByText("重新上线")).toBeVisible();
@@ -203,12 +280,13 @@ test("封面与作者昵称随游戏展示，修改资料后重新审核上架",
   await page.getByRole("checkbox").check();
   await button("上传并保存草稿").click();
   await expect(card(title)).toContainText(nickname);
+  await expect(card(title)).toContainText("社区作品 · V1");
   await card(title).getByText("提交审核").click();
   await expect(page.getByRole("status")).toContainText("已提交审核");
   await button("投稿审核").click();
   await expect(card(title)).toContainText(nickname);
   await card(title).getByText("通过并发布").click();
-  await expect(card(title).getByText("开始游戏")).toBeVisible();
+  await expect(card(title)).toHaveCount(0);
   await button("我的投稿").click();
   await card(title).getByText("编辑资料").click();
   await expect(page.getByAltText("封面预览")).toBeVisible();
@@ -219,12 +297,30 @@ test("封面与作者昵称随游戏展示，修改资料后重新审核上架",
   await page.screenshot({path:info.outputPath("edit-mobile.png"),fullPage:true});
   await button("保存并提交审核").click();
   await expect(card(renamed)).toContainText("待审核");
+  await expect(card(renamed)).toContainText("社区作品 · V2");
   await button("全部游戏").click();
   await expect(card(title)).toBeVisible();
   await expect(card(renamed)).toHaveCount(0);
   await button("投稿审核").click();
+  await expect(card(title)).toHaveCount(0);
   await card(renamed).getByText("通过并发布").click();
-  await expect(card(renamed).getByText("开始游戏")).toBeVisible();
+  await expect(card(renamed)).toHaveCount(0);
+  await button("上架管理").click();
+  await expect(card(renamed)).toContainText("已上线");
+  await expect(card(title)).toHaveCount(0);
+  await expect(card(renamed).getByText("预览 V1")).toBeHidden();
+  await card(renamed).getByText("历史版本（1）").click();
+  await expect(card(renamed).getByText("预览 V1")).toHaveAttribute("href",/^\/games\?preview=/);
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBe(375);
+  await page.screenshot({path:info.outputPath("game-history.png"),fullPage:true});
+  page.once("dialog",dialog=>dialog.accept());
+  await card(renamed).getByText("切换到 V1").click();
+  await expect(card(title)).toContainText("已上线");
+  await expect(card(renamed)).toHaveCount(0);
+  await card(title).getByText("历史版本（1）").click();
+  page.once("dialog",dialog=>dialog.accept());
+  await card(title).getByText("切换到 V2").click();
+  await expect(card(renamed)).toContainText("已上线");
   await button("全部游戏").click();
   await expect(card(title)).toHaveCount(0);
   await expect(card(renamed)).toContainText(nickname);

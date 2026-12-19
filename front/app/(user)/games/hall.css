@@ -1,4 +1,4 @@
-.gh {width:min(1100px,92%);margin:clamp(24px,5vw,64px) auto 64px}
+.gh {width:min(1100px,92%);margin:clamp(24px,5vw,64px) auto 64px;scroll-margin-top:88px}
 .gh-head,.gh-actions,.gh-toolbar {display:flex;align-items:center;gap:10px}
 .gh-head {justify-content:space-between;margin-bottom:24px}
 .gh-head small {display:flex;align-items:center;gap:8px;letter-spacing:3px;font:700 12px var(--sans);color:var(--accent)}
@@ -9,12 +9,16 @@
 @media(max-width:540px){
   .gh nav:has(button:nth-child(3)) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .gh nav button {min-width:0;padding:10px 6px}
-  .gh nav button:nth-child(3):last-child {grid-column:1/-1}
   .gh-head {flex-wrap:wrap}
 }
 .gh-request {color:var(--accent)}
 .gh-body>small:last-of-type {margin-bottom:10px}
 .gh-body .gh-actions {margin-top:8px}
+.gh-history {margin-top:16px;border-top:1px solid var(--line);font-size:14px}
+.gh-history summary {padding-top:12px;cursor:pointer;color:var(--accent);font-weight:650}
+.gh-history-row {display:grid;gap:3px;margin-top:12px;padding:12px;background:var(--paper);border-radius:14px}
+.gh-history small {color:var(--muted)}
+.gh-history-row :is(a,button) {font-size:13px;padding:6px 11px}
 .gh-card h2 {overflow-wrap:anywhere}
 .gh :is(button,a),.gh-sheet .gh-actions button,.gh-toolbar :is(a,button) {
   display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:24px;
@@ -24,6 +28,10 @@
 .gh :is(button,a):hover,.gh-sheet .gh-actions button:hover {border-color:var(--accent)}
 .gh .gh-primary,.gh [aria-pressed=true],.gh-sheet .gh-actions [aria-pressed=true] {background:var(--primary);color:white;border-color:transparent}
 .gh button:disabled {opacity:.54;cursor:wait}
+.gh .gh-delete {color:#a7304a;border-color:#efc8d0}
+.gh .pager {margin-top:24px}
+.gh .pager button {padding:0 5px}
+.gh .pager button:disabled {cursor:default}
 .gh :is(button,a) svg,.gh-toolbar svg {width:17px;height:17px}
 .gh-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:22px;margin-top:24px}
 .gh-card,.gh-form,.gh-sheet {background:#fff;border:1px solid var(--line);border-radius:24px;overflow:hidden;box-shadow:var(--panel-shadow)}

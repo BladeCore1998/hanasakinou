@@ -5,11 +5,11 @@ import re
 import secrets
 from pathlib import Path
 from time import time, time_ns
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.api.access import DB, User, Admin
 from app.models import Game, GameVersion as Version, GameScore, Account
@@ -26,10 +26,18 @@ def new_version_id():
     return f"{time_ns():016x}{secrets.token_hex(8)}"
 
 
+def new_version(game, state, manifest):
+    # Both creation paths hold the game row lock, including during allocation.
+    game.last_version_number += 1
+    return Version(id=new_version_id(), game_id=game.id, version_number=game.last_version_number,
+                   state=state, created=int(time()), files=manifest)
+
+
 def describe(game, version, nickname):
     cover = (f"/api/v1/games/versions/{version.id}/cover/{version.cover_hash}"
              if version.cover_hash else None)
-    return dict(id=game.id, version=version.id, title=version.title, description=version.description,
+    return dict(id=game.id, version=version.id, version_number=version.version_number,
+                title=version.title, description=version.description,
                 author_nickname=nickname, cover_url=cover,
                 live=game.published == version.id, state=version.state, created=version.created,
                 reason=version.reason, verified=False)
@@ -62,29 +70,69 @@ def find(db, version_id, lock=False):
     return game, version
 
 
+Page = Annotated[int | None, Query(ge=1, le=1_000_000)]
+PAGE_SIZE = 9
+
+
+def game_list(db, statement, page, *, public=False, manage=False):
+    if page is not None:
+        total = db.scalar(select(func.count()).select_from(statement.with_only_columns(Version.id).subquery()))
+        page = min(page, max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE))
+        statement = statement.offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)
+    if not public:
+        requested = (Game.published == Version.id) & Game.hide_request.is_not(None)
+        statement = statement.order_by(requested.desc(), (Version.state == "pending").desc())
+    rows = db.execute(statement.order_by(Version.created.desc(), Version.id.desc()))
+    items = []
+    for game, version, name in rows:
+        item = describe(game, version, name)
+        if not public:
+            item.update(expired=version.state == "uploading" and version.created < int(time()) - 86400,
+                        hide_request=game.hide_request if game.published == version.id else None)
+        items.append(item)
+    if manage and items:
+        # Load the retained approved alternatives for this page in one query.
+        cards = {item["id"]: item for item in items}
+        history = select(Version).where(
+            Version.game_id.in_(cards.keys()), Version.state == "approved",
+            Version.id.not_in([item["version"] for item in items]),
+        ).order_by(Version.version_number.desc())
+        for version in db.scalars(history):
+            card = cards[version.game_id]
+            card.setdefault("history", []).append(dict(
+                version=version.id, version_number=version.version_number,
+                title=version.title, created=version.created,
+            ))
+    # Preserve the array response for clients that do not request pagination.
+    if page is None:
+        return items
+    return dict(items=items, total=total, page=page, size=PAGE_SIZE)
+
+
 @router.get("")
-def catalog(db: DB):
-    rows = db.execute(listing(Game.published == Version.id)
-                      .order_by(Version.created.desc(), Version.id.desc()))
-    return [describe(*row) for row in rows]
+def catalog(db: DB, page: Page = None):
+    return game_list(db, listing(Game.published == Version.id), page, public=True)
 
 
 @router.get("/versions")
-def versions(db: DB, user: User, review: bool = False):
-    if review and not user.admin:
+def versions(db: DB, user: User, review: bool = False, manage: bool = False, page: Page = None):
+    if (review or manage) and not user.admin:
         raise HTTPException(403, "需要管理员权限")
     statement = listing(Game.id == Version.game_id)
-    if not review:
-        statement = statement.where(Game.author_id == user.id)
+    if review:
+        statement = statement.where(Version.state == "pending")
+    elif manage:
+        # Pick the live version (even after a rollback), or the newest approved
+        # version of a delisted game, before counting and paginating.
+        latest = (select(Version.game_id, func.max(Version.version_number).label("number"))
+                  .where(Version.state == "approved").group_by(Version.game_id).subquery())
+        statement = statement.join(latest, latest.c.game_id == Game.id).where(
+            (Game.published == Version.id) |
+            (Game.published.is_(None) & (Version.version_number == latest.c.number))
+        )
     else:
-        statement = statement.where(Version.state.in_(["pending", "approved"]))
-    requested = (Game.published == Version.id) & Game.hide_request.is_not(None)
-    rows = db.execute(statement.order_by(requested.desc(), (Version.state == "pending").desc(),
-                                         Version.created.desc(), Version.id.desc()))
-    return [dict(describe(game, version, name),
-                 expired=version.state == "uploading" and version.created < int(time()) - 86400,
-                 hide_request=game.hide_request if game.published == version.id else None)
-            for game, version, name in rows]
+        statement = statement.where(Game.author_id == user.id)
+    return game_list(db, statement, page, manage=manage and not review)
 
 
 def read_cover(objects, version):
@@ -132,11 +180,10 @@ def create_version(request: Request, db: DB, user: User, data: files.Submission)
             if not previous or previous.game_id != game.id or previous.state in ("uploading", files.PURGING):
                 raise HTTPException(403, "只能沿用本游戏已上传的封面")
     else:
-        game = Game(id=secrets.token_hex(16), author_id=user.id)
+        game = Game(id=secrets.token_hex(16), author_id=user.id, last_version_number=0)
         db.add(game)
         db.flush()
-    version = Version(id=new_version_id(), game_id=game.id, state="uploading", created=int(time()),
-                      files=[f.model_dump() for f in data.files])
+    version = new_version(game, "uploading", [f.model_dump() for f in data.files])
     apply_details(request.app.state.objects, version, data, previous)
     db.add(version)
     db.commit()
@@ -155,8 +202,8 @@ def edit_details(request: Request, db: DB, user: User, version_id: str, data: fi
         apply_details(objects, version, data)
     elif source.state in {"approved", "rejected"}:
         # Keep the reviewed snapshot intact. Only the sealed file directory is shared.
-        version = Version(id=new_version_id(), game_id=game.id, state="pending",
-                          created=int(time()), files=source.files, build_id=source.build_id or source.id)
+        version = new_version(game, "pending", source.files)
+        version.build_id = source.build_id or source.id
         apply_details(objects, version, data, source)
         db.add(version)
     else:
@@ -198,7 +245,8 @@ async def upload(request: Request, db: DB, user: User, version_id: str, index: i
 
 
 @router.delete("/versions/{version_id}")
-def remove(request: Request, db: DB, user: User, version_id: str, state: Literal["draft", "uploading"]):
+def remove(request: Request, db: DB, user: User, version_id: str,
+           state: Literal["draft", "uploading", "pending", "approved", "rejected"]):
     game, version = find(db, version_id, True)
     if game.author_id != user.id:
         raise HTTPException(403, "仅限作者操作")

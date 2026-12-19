@@ -110,6 +110,7 @@ export function Player({version,mode,moderation=false}:{version:string;mode:"gam
     <div className="gh-toolbar">
       <Link href={moderation?"/admin/games":"/games"}><ArrowLeft size={17}/> {moderation?"返回审核":"大厅"}</Link>
       <strong>{data?.game.title}</strong>
+      {data && <small>V{data.game.version_number}</small>}
       {data && !data.game.live && <small>预览</small>}
       {data?.game.live && <button onClick={()=>setPanel("rank")} aria-label="社区排行榜"><Trophy/></button>}
       {!user && <button onClick={login}>登录</button>}

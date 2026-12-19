@@ -13,6 +13,116 @@ VERSIONS = GAMES + "/versions"
 FILE = {"path": "index.html", "size": 4}
 
 
+def test_manage_one_card_per_game_and_stable_version_numbers(client):
+    sign_in(client, admin=True)
+    first = client.post(VERSIONS, json=dict(title="初版", files=[FILE])).json()
+    base = VERSIONS + "/" + first["version"]
+    assert first["version_number"] == 1
+    client.put(base + "/files/0", content=b"play")
+    client.post(base + "/author?action=finish")
+    assert client.post(base + "/details", json={"title": "原名"}).json()["version_number"] == 1
+    client.post(base + "/author?action=submit")
+    client.post(base + "/review", json={"action": "publish"})
+    second = client.post(base + "/details", json={"title": "新名"}).json()
+    assert second["version_number"] == 2
+    newer = VERSIONS + "/" + second["version"]
+    assert client.post(newer + "/review", json={"action": "publish"}).is_success
+
+    def check(main, other, live=True):
+        page = client.get(VERSIONS + "?manage=true&page=1").json()
+        assert page["total"] == 1
+        card, = page["items"]
+        assert card["version_number"] == main and card["live"] is live
+        alternative, = card["history"]
+        assert alternative["version_number"] == other
+        assert alternative["title"] == ("原名" if other == 1 else "新名")
+        assert "history" not in client.get(GAMES).text
+
+    check(2, 1)
+    assert client.post(base + "/review", json={"action": "publish"}).is_success
+    check(1, 2)
+    assert client.post(base + "/author?action=request_hide").is_success
+    assert client.get(VERSIONS + "?manage=true").json()[0]["hide_request"] == ""
+    assert client.post(base + "/review", json={"action": "approve_hide"}).is_success
+    check(2, 1, live=False)
+    assert client.delete(newer + "?state=approved").is_success
+    next_build = client.post(VERSIONS, json=dict(title="新包", game_id=first["id"], files=[FILE])).json()
+    assert next_build["version_number"] == 3
+    assert client.post(base + "/details", json={"title": "资料"}).json()["version_number"] == 4
+    card, = client.get(VERSIONS + "?manage=true").json()
+    assert card["version_number"] == 1 and not card.get("history")
+    assert client.post(VERSIONS, json=dict(title="原名", files=[FILE])).json()["version_number"] == 1
+
+
+def test_game_pages_and_review_queues(client):
+    sign_in(client, admin=True)
+    ids = []
+    for i in range(11):
+        version = client.post(VERSIONS, json=dict(title=str(i), files=[FILE])).json()["version"]
+        base = f"{VERSIONS}/{version}"
+        assert client.put(base + "/files/0", content=b"play").is_success
+        assert client.post(base + "/author?action=finish").is_success
+        assert client.post(base + "/author?action=submit").is_success
+        if i < 10:
+            assert client.post(base + "/review", json={"action": "publish"}).is_success
+        ids.append(version)
+
+    for url, expected in [(GAMES + "?", ids[:10]), (VERSIONS + "?", ids), (VERSIONS + "?manage=true&", ids[:10])]:
+        first = client.get(url + "page=1").json()
+        last = client.get(url + "page=3").json()
+        assert first["total"] == len(expected) and first["size"] == len(first["items"]) == 9
+        assert first["page"] == 1 and last["page"] == 2
+        assert [item["version"] for item in first["items"] + last["items"]] == expected[::-1]
+    assert client.get(GAMES + "?page=0").status_code == 422
+    pending = client.get(VERSIONS + "?review=true&page=1").json()
+    assert pending["total"] == 1 and pending["items"][0]["version"] == ids[-1]
+    sign_in(client, "other")
+    assert client.get(VERSIONS + "?page=1").json()["total"] == 0
+    assert client.get(VERSIONS + "?manage=true").status_code == 403
+    assert client.get(VERSIONS + "?review=true").status_code == 403
+    assert client.delete(base + "?state=pending").status_code == 403
+
+
+def test_delete_submission_protects_live_build_and_cleans_last_scores(client, bucket):
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+    from app.models import Game, GameScore
+
+    sign_in(client, admin=True)
+    game = client.post(VERSIONS, json=dict(title="原版", files=[FILE], cover=picture())).json()
+    base = VERSIONS + "/" + game["version"]
+    public = GAMES + "/" + game["id"]
+    client.put(base + "/files/0", content=b"play")
+    client.post(base + "/author?action=finish")
+    client.post(base + "/author?action=submit")
+    assert client.post(base + "/review", json={"action": "publish"}).is_success
+    assert client.post(public + "/scores", json=dict(version=game["version"], value=7)).is_success
+    assert client.delete(base + "?state=approved").status_code == 409
+    for state in ("pending", "rejected", "approved"):
+        revision = client.post(base + "/details", json={"title": state}).json()
+        path = VERSIONS + "/" + revision["version"]
+        preview = client.get(path + "/launch").json()["url"]
+        if state == "rejected":
+            assert client.post(path + "/review", json={"action": "reject"}).is_success
+            assert client.delete(path + "?state=pending").status_code == 409
+        if state == "approved":
+            assert client.post(path + "/review", json={"action": "publish"}).is_success
+            assert client.post(base + "/review", json={"action": "publish"}).is_success
+        assert client.delete(path + "?state=" + state).json() == {"deleted": True}
+        assert client.get(preview).status_code == 404
+        assert client.get(revision["cover_url"]).status_code == 404
+        assert client.get(VERSIONS + "?review=true").json() == []
+        assert client.get(client.get(public + "/launch").json()["url"]).content == b"play"
+        assert client.get(public + "/rankings").json()["mine"]["value"] == 7
+    assert client.post(base + "/review", json={"action": "hide"}).is_success
+    assert client.delete(base + "?state=approved").is_success
+    assert client.get(VERSIONS).json() == []
+    assert not list(bucket.objects.all())
+    with Session(client.app.state.engine) as db:
+        assert db.get(Game, game["id"]) is None
+        assert db.scalar(select(GameScore).where(GameScore.game_id == game["id"])) is None
+
+
 def test_history_keeps_live_and_three_reviewed_versions(client, bucket):
     sign_in(client, admin=True)
     game_id = None
@@ -121,10 +231,10 @@ def test_sweep_existing_history_protects_unpublished_shared_build(client, tmp_pa
             folder = tmp_path / vid
             folder.mkdir()
             (folder / "0").write_bytes(b"play")
-            db.add(GameVersion(id=vid, game_id=gid, title=f"历史{i}", description="",
+            db.add(GameVersion(id=vid, game_id=gid, version_number=i+2, title=f"历史{i}", description="",
                                files=[FILE], state="approved", created=i))
         shared = "f" * 32
-        db.add(GameVersion(id=shared, game_id=gid, title="改名", description="",
+        db.add(GameVersion(id=shared, game_id=gid, version_number=7, title="改名", description="",
                            files=[FILE], state="pending", build_id=f"{1:032x}", created=10))
         db.commit()
     game_files.sweep_history(client.app.state.engine, tmp_path, client.app.state.objects)
@@ -209,7 +319,26 @@ def test_finish_adopts_complete_local_upload_after_upgrade(client, bucket, tmp_p
 
 
 def test_game_schema_matches_models(database):
+    from sqlalchemy import text
+    from app.config import Settings
+    from app.db import build_engine
+
+    command.upgrade(database, "0009")
+    engine = build_engine(Settings())
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO games (id) VALUES ('old')"))
+        conn.execute(text("""
+            INSERT INTO game_versions (id, game_id, title, description, state, created, files, reason)
+            VALUES ('b','old','B','','approved',1,'[]',''), ('a','old','A','','approved',1,'[]',''),
+                   ('c','old','C','','pending',2,'[]','')
+        """))
     command.upgrade(database, "head")
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT id, version_number FROM game_versions "
+                                 "WHERE game_id='old' ORDER BY id")).all() == [("a", 1), ("b", 2), ("c", 3)]
+        assert conn.scalar(text("SELECT last_version_number FROM games WHERE id='old'")) == 3
+        assert conn.scalar(text("SELECT last_version_number FROM games WHERE id='encore'")) == 1
+    engine.dispose()
     command.check(database)
     command.downgrade(database, "0005")
     command.upgrade(database, "head")
@@ -522,7 +651,8 @@ def test_review_mail_and_permanent_link(client, tmp_path, monkeypatch):
     request = new + "/author?action=request_hide"
     assert client.post(request, json={"reason": "作者说明"}).status_code == 200
     assert "作者说明" not in client.get(GAMES).text + client.get(public).text
-    assert client.get(VERSIONS + "?review=true").json()[0]["hide_request"] == "作者说明"
+    assert client.get(VERSIONS + "?review=true").json() == []
+    assert client.get(VERSIONS + "?manage=true").json()[0]["hide_request"] == "作者说明"
     assert client.post(new + "/author?action=cancel_hide").status_code == 200
     assert client.post(new + "/review", json={"action": "approve_hide"}).status_code == 409
     assert client.get(public).status_code == 200

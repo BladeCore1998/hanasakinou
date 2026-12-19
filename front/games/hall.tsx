@@ -8,7 +8,8 @@ import useSWR, { useSWRConfig } from "swr";
 import { ArrowRight, Upload, FolderOpen, ImagePlus, UserRound, X, Sparkles, Play, Link2 } from "lucide-react";
 import { useViewer } from "@/services/api";
 import { Account } from "@/components/account";
-import { catalog, versions, decide, editDetails, removeVersion, type Game } from "@/services/games";
+import { Pagination } from "@/components/song-tools";
+import { listGames, decide, editDetails, removeVersion, type Game, type GameView, type VersionSummary } from "@/services/games";
 import { Player } from "./player";
 import { upload } from "./upload";
 import { LocalPreview, preparePreview, type Preview } from "./local-preview";
@@ -177,19 +178,23 @@ function Share({id}:{id:string}) {
   }}><Link2/>{copied?"已复制":"复制链接"}</button>;
 }
 
-function Card({item,review,moderation,update,act,busy}:{item:Game;review:boolean;moderation:boolean;update:(mode:Editor["mode"])=>void;act?:(action:string)=>void;busy:boolean}) {
+function Card({item,view,moderation,update,act,busy}:{
+  item:Game;view:GameView;moderation:boolean;update:(mode:Editor["mode"])=>void;
+  act:(action:string,target?:VersionSummary)=>void;busy:boolean;
+}) {
   const path=moderation?"/admin/games":"/games";
   const uploading=item.state==="uploading";
   const cover=uploading?null:item.cover_url;
   const requested=item.live && item.hide_request!=null;
   const expired=uploading && item.expired;
+  const status=requested?"下架申请中":item.live?"已上线":view==="manage"?"已下架":expired?"上传已过期":labels[item.state];
   return <article className="gh-card">
-    <div className="gh-cover"><span>社区作品</span>
+    <div className="gh-cover"><span>社区作品 · V{item.version_number}</span>
       <Image src={cover || defaultCover} className={cover?undefined:"gh-default-cover"}
         alt={item.title+"封面"} width={640} height={360} unoptimized/>
     </div>
     <div className="gh-body">
-      {act && <small>{requested?"下架申请中":item.live?"已上线":expired?"上传已过期":labels[item.state]}　{new Date(item.created*1000).toLocaleString("zh-CN")}</small>}
+      {view!=="all" && <small>{status}　{new Date(item.created*1000).toLocaleString("zh-CN")}</small>}
       <h2>{item.title}</h2>
       {item.author_nickname && <small className="gh-author"><UserRound size={14}/>投稿人 · {item.author_nickname}</small>}
       <p>{item.description||"点击开始，体验这款小游戏。"}</p>
@@ -199,26 +204,44 @@ function Card({item,review,moderation,update,act,busy}:{item:Game;review:boolean
       <div className="gh-actions">
         {!uploading && <Link className="gh-primary" href={path+(item.live?"?game="+item.id:"?preview="+item.version)}><Play size={16} fill="currentColor"/>{item.live?"开始游戏":"预览"}<ArrowRight/></Link>}
         {item.live && <Share id={item.id}/>}
-        {act && (review ? <>
+        {view==="review" && <>
+          <button disabled={busy} onClick={()=>act("publish")}>通过并发布</button>
+          <button disabled={busy} onClick={()=>act("reject")}>退回</button>
+        </>}
+        {view==="manage" && <>
           {item.live ? <button disabled={busy} onClick={()=>act(requested?"approve_hide":"hide")}>{requested?"同意下架":"下架"}</button> :
-            <button disabled={busy} onClick={()=>act("publish")}>{item.state==="pending"?"通过并发布":"重新上线"}</button>}
+            <button disabled={busy} onClick={()=>act("publish")}>重新上线</button>}
           {requested && <button disabled={busy} onClick={()=>act("deny_hide")}>拒绝下架</button>}
-          {item.state==="pending" && <button disabled={busy} onClick={()=>act("reject")}>退回</button>}
-        </> : uploading ? <>
+        </>}
+        {view==="mine" && (uploading ? <>
           {!expired && <button className="gh-primary" disabled={busy} onClick={()=>update("resume")}>继续上传</button>}
           <button disabled={busy} onClick={()=>act("cancel")}>取消上传</button>
         </> : <>
-          {item.state==="draft" && <>
-            <button disabled={busy} onClick={()=>act("submit")}>提交审核</button>
-            <button disabled={busy} onClick={()=>act("delete")}>删除草稿</button>
-          </>}
+          {item.state==="draft" && <button disabled={busy} onClick={()=>act("submit")}>提交审核</button>}
           {item.state==="pending" ?
             <button disabled={busy} onClick={()=>act("withdraw")}>撤回审核</button> :
             <button disabled={busy} onClick={()=>update("details")}>编辑资料</button>}
           {item.live && <button disabled={busy} onClick={()=>act(requested?"cancel_hide":"request_hide")}>{requested?"撤销下架申请":"申请下架"}</button>}
           <button disabled={busy} onClick={()=>update("upload")}>上传新版</button>
+          {!item.live && <button className="gh-delete" disabled={busy} onClick={()=>act("delete")}>
+            {item.state==="draft"?"删除草稿":"删除投稿"}
+          </button>}
         </>)}
       </div>
+      {view==="manage" && !!item.history?.length && <details className="gh-history">
+        <summary>历史版本（{item.history.length}）</summary>
+        {requested && <small>请先处理下架申请，再切换版本。</small>}
+        {item.history.map(previous=><div className="gh-history-row" key={previous.version}>
+          <strong>V{previous.version_number} · {previous.title}</strong>
+          <small>{new Date(previous.created*1000).toLocaleString("zh-CN")}</small>
+          <div className="gh-actions">
+            <Link href={path+"?preview="+previous.version}>预览 V{previous.version_number}</Link>
+            <button disabled={busy || requested} onClick={()=>act("publish",previous)}>
+              {item.live?"切换到":"上线"} V{previous.version_number}
+            </button>
+          </div>
+        </div>)}
+      </details>}
     </div>
   </article>;
 }
@@ -228,68 +251,88 @@ export function Hall({moderation=false}:{moderation?:boolean}) {
   const mode=params.has("game")?"game":params.has("preview")?"preview":"play";
   const version=params.get(mode);
   const {data:viewer}=useViewer();
-  const user=viewer?.username;
-  const [tab,setTab]=useState(moderation || params.has("review")?"review":"all");
+  const user=viewer?.username ?? undefined;
+  const [tab,setTab]=useState<GameView>(moderation || params.has("review")?"review":"all");
+  const [page,setPage]=useState(1);
+  const hall=useRef<HTMLElement>(null);
   const [editing,setEditing]=useState<Editor>();
   const [notice,setNotice]=useState("");
   const [busy,setBusy]=useState(false);
-  const view=!user || (tab==="review" && !viewer?.admin)?"all":tab;
-  const review=view==="review";
+  const view=!user || ((tab==="review" || tab==="manage") && !viewer?.admin)?"all":tab;
   const {mutate:invalidate}=useSWRConfig();
   const refresh=()=>invalidate(key=>Array.isArray(key) && key[0]==="games",undefined,{revalidate:true});
   const restricted=moderation && !viewer?.admin;
-  const {data,error,mutate}=useSWR(version || restricted?null:["games",view,user],()=>view==="all"?catalog():versions(user!,review),
+  // 切换分类后刷新可能返回与缓存相同的列表，也要订阅请求结束状态。
+  const {data,error,mutate,isValidating}=useSWR(version || restricted?null:["games",view,user,page],()=>listGames(view,page,user),
     {dedupingInterval:0});
   if (restricted) return <section className="gh">
     <div className="gh-head"><h1>游戏审核</h1><Link href="/admin">返回后台</Link></div>
     <Account admin/>
   </section>;
   if (version) return <Player key={mode+version} version={version} mode={mode} moderation={moderation}/>;
-  async function act(item:Game,action:string) {
+  async function act(item:Game,action:string,target?:VersionSummary) {
     if (!user || busy) return;
     const prompts:Record<string,string>={
       reject:"退回原因",request_hide:"申请下架《"+item.title+"》？审核期间仍可游玩，可填写原因",deny_hide:"拒绝下架的原因"
     };
     const confirm:Record<string,string>={
-      hide:"下架",approve_hide:"同意下架",delete:"永久删除草稿",cancel:"取消上传并清除已传文件",withdraw:"撤回审核并恢复草稿",cancel_hide:"撤销下架申请"
+      hide:"下架",approve_hide:"同意下架",cancel:"取消上传并清除已传文件",withdraw:"撤回审核并恢复草稿",cancel_hide:"撤销下架申请"
     };
     const messages:Record<string,string>={
-      submit:"已提交审核",withdraw:"已撤回审核，作品已恢复为草稿",delete:"草稿已删除",cancel:"已取消上传",
+      submit:"已提交审核",withdraw:"已撤回审核，作品已恢复为草稿",delete:item.state==="draft"?"草稿已删除":"投稿已删除",cancel:"已取消上传",
+      publish:target?"已上线 V"+target.version_number:"已发布",reject:"投稿已退回",
       request_hide:"已提交下架申请",cancel_hide:"已撤销下架申请",deny_hide:"已拒绝下架申请"
     };
     const reason=prompts[action]?window.prompt(prompts[action]+"（最多 200 字）"):"";
+    if (target && !window.confirm("确认上线《"+target.title+"》V"+target.version_number+"？"+
+      (item.live?"当前上线的 V"+item.version_number+" 将被替换。":""))) return;
+    if (action==="delete" && !window.confirm("确认永久删除《"+item.title+"》V"+item.version_number+"？删除后无法恢复。若这是最后一个版本，作品排行榜也会清空。")) return;
     if (reason===null || (confirm[action] && !window.confirm("确认"+confirm[action]+"《"+item.title+"》？"))) return;
     if (reason.length>200) {setNotice("原因不能超过 200 字");return;}
     setBusy(true);
     try {
       if (action==="delete" || action==="cancel") await removeVersion(user,item);
-      else await decide(user,item.version,action,reason);
+      else await decide(user,target?.version ?? item.version,action,reason);
       setEditing(undefined);
       setNotice(messages[action]??"版本状态已更新");
       await refresh();
     } catch(e) {setNotice(e instanceof Error?e.message:"操作失败");}
     finally {setBusy(false);}
   }
-  function switchTo(key:string) {setTab(key);setEditing(undefined);setNotice("");}
-  return <section className="gh">
-    {moderation ? <div className="gh-head"><h1>游戏审核</h1><Link href="/admin">返回后台</Link></div> : <>
+  function switchTo(key:GameView) {setTab(key);setPage(1);setEditing(undefined);setNotice("");}
+  return <section className="gh" ref={hall} aria-busy={isValidating}>
+    {moderation ? <div className="gh-head"><h1>游戏审核</h1><Link href="/admin">返回后台</Link></div> :
     <div className="gh-head"><div><small><Sparkles size={16}/> HANA ARCADE</small><h1>小游戏大厅</h1></div>
       {user?<button className="gh-primary" onClick={()=>{setNotice("");setEditing({mode:"upload"});}}><Upload/>投稿游戏</button>:
         <Link className="gh-primary" href="/account">登录后投稿 <ArrowRight/></Link>}
-    </div>
+    </div>}
     <nav className="gh-actions" aria-label="游戏分类">
-      <button aria-pressed={view==="all"} onClick={()=>switchTo("all")}>全部游戏</button>
-      {user && <button aria-pressed={view==="mine"} onClick={()=>switchTo("mine")}>我的投稿</button>}
-      {viewer?.admin && <button aria-pressed={review} onClick={()=>switchTo("review")}>投稿审核</button>}
+      {!moderation && <>
+        <button aria-pressed={view==="all"} onClick={()=>switchTo("all")}>全部游戏</button>
+        {user && <button aria-pressed={view==="mine"} onClick={()=>switchTo("mine")}>我的投稿</button>}
+      </>}
+      {viewer?.admin && <>
+        <button aria-pressed={view==="review"} onClick={()=>switchTo("review")}>投稿审核</button>
+        <button aria-pressed={view==="manage"} onClick={()=>switchTo("manage")}>上架管理</button>
+      </>}
     </nav>
-    </>}
-    {!editing && view!=="all" && <p>每款游戏除当前上架版外，只保留最近创建的 3 个历史版本。已通过和已退回的版本合并计算，超出的旧版本会自动删除。</p>}
+    {view==="manage" && <p>每款游戏只显示一次。下架后显示最近创建的已通过版本，展开历史版本可预览或切换。</p>}
+    {!editing && view==="mine" && <p>每款游戏除当前上架版外，只保留最近创建的 3 个历史版本。已通过和已退回的版本合并计算，超出的旧版本会自动删除。</p>}
+    {!editing && view==="mine" && <p>已上线的版本需先申请下架，下架后即可删除。</p>}
     {editing && user && <Submit key={user+editing.mode+editing.previous?.version} user={user} editor={editing}
       cancel={()=>{setEditing(undefined);void refresh();}} done={message=>{void refresh();switchTo("mine");setNotice(message);}}/>}
     {notice && <p role="status">{notice}</p>}
     {editing ? null : error ? <p role="alert">暂时无法加载游戏 <button onClick={()=>void mutate()}>重试</button></p> :
-      !data ? <p>加载中…</p> : !data.length ? <p>{review?"暂无待处理的作品":view==="mine"?"还没有投稿，上传你的第一款游戏吧。":"暂无已发布的游戏"}</p> :
-      <div className="gh-grid">{data.map(item=><Card key={item.version} item={item} review={review} moderation={moderation} busy={busy}
-        update={mode=>{setNotice("");setEditing({mode,previous:item});}} act={view==="all"?undefined:a=>void act(item,a)}/>)}</div>}
+      !data ? <p>加载中…</p> : !data.total ? <p>{{
+        review:"暂无待审核的投稿",manage:"暂无已通过的投稿",mine:"还没有投稿，上传你的第一款游戏吧。",all:"暂无已发布的游戏"
+      }[view]}</p> : <>
+        <div className="gh-grid">{data.items.map(item=><Card key={item.version} item={item} view={view} moderation={moderation} busy={busy}
+          update={mode=>{setNotice("");setEditing({mode,previous:item});}} act={(a,target)=>void act(item,a,target)}/>)}</div>
+        <Pagination page={data.page} total={data.total} size={data.size} unit={view==="all" || view==="manage"?"款":"个"} change={next=>{
+          setPage(next);
+          setNotice("");
+          hall.current?.scrollIntoView({block:"start"});
+        }}/>
+      </>}
   </section>;
 }

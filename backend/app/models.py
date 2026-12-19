@@ -105,6 +105,7 @@ class Game(Base):
     author_id: Mapped[int | None] = mapped_column(ForeignKey("accounts.id"), index=True)
     published: Mapped[str | None] = mapped_column(String(32), unique=True)
     hide_request: Mapped[str | None] = mapped_column(String(200))
+    last_version_number: Mapped[int] = mapped_column(server_default="0")
 
 
 class GameNotice(Base):
@@ -120,8 +121,10 @@ class GameNotice(Base):
 
 class GameVersion(Base):
     __tablename__ = "game_versions"
+    __table_args__ = (UniqueConstraint("game_id", "version_number", name="uq_game_version_number"),)
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     game_id: Mapped[str] = mapped_column(ForeignKey("games.id"), index=True)
+    version_number: Mapped[int]
     title: Mapped[str] = mapped_column(String(60))
     description: Mapped[str] = mapped_column(String(500))
     cover_hash: Mapped[str | None] = mapped_column(String(64))

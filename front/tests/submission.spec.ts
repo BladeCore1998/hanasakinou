@@ -172,6 +172,8 @@ test("手机端撤审、重新发布、固定链接和申请下架",async({page,
   await expect(card).toContainText("待审核");
   await button(page,"投稿审核").click();
   await card.getByText("通过并发布").click();
+  await expect(card).toHaveCount(0);
+  await button(page,"全部游戏").click();
   await card.getByText("复制链接").click();
   await expect(card).toContainText("已复制");
   const link=await page.evaluate(()=>navigator.clipboard.readText());
@@ -184,16 +186,20 @@ test("手机端撤审、重新发布、固定链接和申请下架",async({page,
   await expect(latest).toContainText("待审核");
   await button(page,"投稿审核").click();
   await latest.getByText("通过并发布").click();
-  await expect(latest).toContainText("已上线");
+  await expect(latest).toHaveCount(0);
   await page.goto(link);
   await expect(page.locator(".gh-toolbar strong")).toHaveText("回声新版");
   await expect(page.frameLocator(".gh-player iframe").getByText("Echo")).toBeVisible();
   await page.goto("/games");
   await button(page,"我的投稿").click();
+  await expect(latest).toContainText("已上线");
+  await expect(latest.getByText("删除投稿")).toHaveCount(0);
   page.once("dialog",d=>d.accept("暂时停运"));
   await latest.getByText("申请下架").click();
   await expect(latest).toContainText("下架申请中");
   await button(page,"投稿审核").click();
+  await expect(page.getByText("暂无待审核的投稿")).toBeVisible();
+  await button(page,"上架管理").click();
   await expect(latest).toContainText("暂时停运");
   page.once("dialog",d=>d.accept());
   await latest.getByText("同意下架").click();
@@ -221,6 +227,8 @@ test("检修时前台关闭，后台仍可预览和审核投稿",async({page})=>
   await expect(page.frameLocator(".gh-player iframe").getByText("Maintenance preview")).toBeVisible();
   await page.getByRole("link",{name:"返回审核"}).click();
   await card.getByText("通过并发布").click();
+  await expect(card).toHaveCount(0);
+  await button(page,"上架管理").click();
   await expect(card).toContainText("已上线");
   await card.getByText("开始游戏").click();
   await expect(page.frameLocator(".gh-player iframe").getByText("Maintenance preview")).toBeVisible();
@@ -269,6 +277,13 @@ test("管理员退回投稿后，作者只收到审核邮件", async ({page, bro
     await author.reload();
     await button(author,"我的投稿").click();
     await expect(author.getByRole("article")).toContainText("已退回");
+    author.once("dialog",d=>d.dismiss());
+    await button(author,"删除投稿").click();
+    await expect(author.getByRole("article")).toContainText("已退回");
+    author.once("dialog",d=>d.accept());
+    await button(author,"删除投稿").click();
+    await expect(author.getByRole("status")).toContainText("投稿已删除");
+    await expect(author.getByRole("article")).toHaveCount(0);
     await expect(author.getByText(/审核通知|全部标为已读/)).toHaveCount(0);
     expect(noticeQueries).toBe(0);
   } finally {

@@ -1,11 +1,15 @@
 import {z} from "zod";
 import { request } from "./api";
 
-export const game = z.object({
-  id:z.string(), version:z.string(), title:z.string(), description:z.string(), reason:z.string(),
+const versionSummary = z.object({
+  version:z.string(), version_number:z.number().int().positive(), title:z.string(), created:z.number(),
+});
+export type VersionSummary = z.infer<typeof versionSummary>;
+export const game = versionSummary.extend({
+  id:z.string(), description:z.string(), reason:z.string(),
   author_nickname:z.string().nullable(), cover_url:z.string().nullable(), hide_request:z.string().nullable().optional(),
   state:z.enum(["uploading","draft","pending","approved","rejected"]),
-  live:z.boolean(), created:z.number(), expired:z.boolean().optional(),
+  live:z.boolean(), expired:z.boolean().optional(), history:versionSummary.array().optional(),
 });
 export type Game = z.infer<typeof game>;
 export type GameDetails = Pick<Game,"title"|"description"> & {cover?:string|null};
@@ -17,11 +21,15 @@ const entry = z.object({
 const board = z.object({
   entries:z.array(entry), mine:entry.nullable()
 });
-export const catalog = () => request("games", game.array());
+export type GameView = "all" | "mine" | "review" | "manage";
+const gamePage = z.object({items:game.array(), total:z.number(), page:z.number(), size:z.number()});
+export function listGames(view:GameView, page:number, user?:string) {
+  const path=view==="all"?"games":"games/versions";
+  const filter=view==="review" || view==="manage" ? "&"+view+"=true" : "";
+  return request(path+"?page="+page+filter,gamePage,"GET",undefined,view==="all"?undefined:user);
+}
 export const localPreview = (user:string) => request("games/local-preview",
   z.object({base:z.string().url(),extensions:z.array(z.string())}),"GET",undefined,user);
-export const versions = (user:string,review:boolean) =>
-  request("games/versions?review="+review, game.array(), "GET", undefined, user);
 export const loadGame = (id:string,mode:"game"|"play"|"preview") =>
   request(mode==="game" ? "games/"+encodeURIComponent(id)+"/launch" :
     "games/versions/"+encodeURIComponent(id)+"/launch"+(mode==="play"?"?latest=true":""),

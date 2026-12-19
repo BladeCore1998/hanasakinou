@@ -16,7 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, undefer
 
-from app.models import Game, GameVersion
+from app.models import Game, GameScore, GameVersion
 from app.services.objects import build_key, cover_key
 
 SINGLE = 50_000_000
@@ -283,6 +283,7 @@ def reclaim(engine, storage: Path, objects, game_id: str):
         db.execute(delete(GameVersion).where(GameVersion.game_id == game_id,
                                             GameVersion.id.in_(ids), GameVersion.state == PURGING))
         if not db.scalar(select(GameVersion.id).where(GameVersion.game_id == game_id).limit(1)):
+            db.execute(delete(GameScore).where(GameScore.game_id == game_id))
             db.delete(game)
 
 
@@ -290,7 +291,9 @@ def remove_versions(db: Session, storage: Path, versions: list[GameVersion], obj
     game_ids = set()
     for version in versions:
         game = db.get(Game, version.game_id, with_for_update=True)
-        if version.state not in {"uploading", "draft"} or game.published == version.id:
+        if game.published == version.id:
+            raise HTTPException(409, "已上线的版本请先申请下架，下架后即可删除")
+        if version.state not in {"uploading", "draft", "pending", *REVIEWED}:
             raise HTTPException(409, "该版本不可删除，请刷新后重试")
         version.state = PURGING
         version.preview_key = None
