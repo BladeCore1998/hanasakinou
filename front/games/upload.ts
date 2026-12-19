@@ -65,6 +65,23 @@ export async function prepare(files:File[]) {
 }
 
 const CHUNK = 4 * 1024 * 1024;
+const SMALLER_CHUNKS = [1024,512,256,128,64,32].map(kib=>kib*1024);
+const RETRY_SECONDS = [1,2,4];
+
+function waitForRetry(seconds:number, signal:AbortSignal) {
+  signal.throwIfAborted();
+  return new Promise<void>((resolve,reject)=>{
+    const timer=setTimeout(()=>{
+      signal.removeEventListener("abort",abort);
+      resolve();
+    },seconds*1000);
+    function abort() {
+      clearTimeout(timer);
+      reject(signal.reason);
+    }
+    signal.addEventListener("abort",abort,{once:true});
+  });
+}
 
 async function digest(blob:Blob) {
   if (!crypto.subtle) throw Error("请使用 HTTPS 或本机地址上传作品");
@@ -109,23 +126,42 @@ export async function upload({user,details,files,previous,resume,signal,progress
   const report=()=>progress("已上传 "+Math.floor(100*sent/total)+"% · "+(sent/1_000_000).toFixed(1)+" / "+(total/1_000_000).toFixed(1)+" MB");
   report();
   const stop=new AbortController();
+  const transfer=AbortSignal.any([signal,stop.signal]);
+  let chunkSize=CHUNK;
   async function worker() {
     for (let next=queue.shift();next;next=queue.shift()) {
       const {blob,index,path}=next;
-      let offset=next.offset;
+      let offset=next.offset, retries=0;
       do {
-        signal.throwIfAborted();
-        stop.signal.throwIfAborted();
-        const chunk=blob.slice(offset,offset+CHUNK);
+        transfer.throwIfAborted();
+        const chunk=blob.slice(offset,offset+chunkSize);
         const result=await fetch("/api/v1/games/versions/"+draft.version+"/files/"+index+"?offset="+offset,{
           method:"PUT", headers:{"X-Hana-Client":"web","X-Hana-Account":user,"Content-Type":"application/octet-stream"},
-          signal:AbortSignal.any([signal,stop.signal,AbortSignal.timeout(60_000)]),body:chunk
+          signal:AbortSignal.any([transfer,AbortSignal.timeout(60_000)]),body:chunk
         });
         if (!result.ok) {
           const body=await result.json().catch(()=>null);
+          if (result.status===429) {
+            const retryAfter=Number(result.headers.get("Retry-After"));
+            if (retries>=RETRY_SECONDS.length || retryAfter>60)
+              throw Error("上传繁忙，请稍后继续上传："+path);
+            const seconds=Math.max(RETRY_SECONDS[retries],retryAfter || 0);
+            retries++;
+            progress("上传繁忙，"+seconds+" 秒后自动重试（"+retries+"/"+RETRY_SECONDS.length+"）");
+            await waitForRetry(seconds,transfer);
+            continue;
+          }
+          // 后端校验失败会返回 detail。网关拒绝的分块从原偏移重试，两路上传共用较小的上限。
+          if (result.status===413 && !body?.detail) {
+            const smaller=SMALLER_CHUNKS.find(size=>size<chunk.size);
+            if (!smaller) throw Error("请联系管理员检查服务器上传限制（413）："+path);
+            chunkSize=Math.min(chunkSize,smaller);
+            continue;
+          }
           throw Error((body?.detail||"上传失败")+"："+path);
         }
         offset+=chunk.size;
+        retries=0;
         sent+=chunk.size;
         report();
       } while(offset<blob.size);

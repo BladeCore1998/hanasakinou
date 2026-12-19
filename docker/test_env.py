@@ -23,6 +23,7 @@ def prepare():
         "REDIS_PORT", "REDIS_PASSWORD", "RUSTFS_ENDPOINT", "RUSTFS_REGION",
         "SECURE_COOKIE", "DOCS", "SMTP_HOST", "SMTP_PORT", "SMTP_SECURITY",
         "SMTP_USER", "SMTP_PASSWORD", "MAIL_FROM",
+        "GAME_UPLOAD_CONCURRENCY", "GAME_UPLOAD_WAIT_SECONDS",
     }
     password = secrets.token_hex(24)
     configs = {}

@@ -1,5 +1,4 @@
 import logging
-import asyncio
 import uuid
 from contextlib import asynccontextmanager
 
@@ -12,6 +11,7 @@ from app.api.v1 import router
 from app.api.v1.games import assets
 from app.config import Settings
 from app.db import build_engine
+from app.services.game_files import UploadSlots
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -22,7 +22,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.engine = build_engine(settings)
-        app.state.upload_slots = asyncio.Semaphore(4)
+        app.state.upload_slots = UploadSlots(
+            settings.game_upload_concurrency, settings.game_upload_wait_seconds
+        )
         try:
             yield
         finally:

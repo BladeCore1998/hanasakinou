@@ -4,6 +4,7 @@
 
 | 原图 | 网页文件 | 使用位置 |
 | --- | --- | --- |
+| [header.png](header.png) · 2172 × 724 | [header.webp](../../../front/public/wisteria/header.webp) | 首页导航背景。两侧为紫藤花穗，中间留给导航文字 |
 | [hero.png](hero.png) · 1998 × 787 | [hero.webp](../../../front/public/wisteria/hero.webp) | 首页。人脸中心约在横向 71% 处，左侧留给标题和问候语 |
 | [record.png](record.png) · 1254 × 1254 | [record.webp](../../../front/public/wisteria/record.webp) | 首页歌单卡片，紫藤唱片与金色音符 |
 | [gamepad.png](gamepad.png) · 1254 × 1254 | [gamepad.webp](../../../front/public/wisteria/gamepad.webp) | 首页小游戏卡片，羽翼手柄与宝石按键 |
@@ -14,13 +15,19 @@
 | [nou-icon.png](nou-icon.png) | 仅保留原稿 | 曾使用的 Q 版头像，与[原花瓣音符](flower-note.svg) 一起存档。 |
 | [covers.png](covers.png) · 1254 × 1254 | [covers.webp](../../../front/public/wisteria/covers.webp) | 歌单。四格依次为春蝶、月湖、晴空纸飞机和海边落日，每格原图 627 × 627 |
 | [vine.png](vine.png) · 1536 × 1024 | [vine.webp](../../../front/public/wisteria/vine.webp) | 关于我。透明紫藤花枝，适合叠放在浅色卡片左上角 |
-| [maintenance.png](maintenance.png) · 1536 × 1024 | [maintenance.webp](../../../front/public/wisteria/maintenance.webp) | 网站检修中。小花浓帮花咲浓递螺丝 |
+| [maintenance.png](maintenance.png) · 1536 × 1024 | [maintenance.webp](../../../front/public/wisteria/maintenance.webp) | 网站检修中。小花浓用翅膀按住电脑的散热盖，花咲浓拧紧盖板上的螺丝 |
 | [not-found.png](not-found.png) · 1536 × 1024 | [not-found.webp](../../../front/public/wisteria/not-found.webp) | 404。花咲浓和小花浓在路牌下查看地图 |
 | [admin.png](admin.png) · 1254 × 1254 | [admin.webp](../../../front/public/wisteria/admin.webp) · 1024 × 1024 | 管理后台登录与找回密码。花咲浓和小花浓在紫藤花窗前整理歌单 |
 | [lakeside.png](lakeside.png) · 1672 × 941 | [lakeside.webp](../../../front/public/wisteria/lakeside.webp) | 用户端的紫藤湖畔，背景不透明度 42% |
 | [music-room.png](music-room.png) · 1672 × 941 | [music-room.webp](../../../front/public/wisteria/music-room.webp) | 管理端的黄昏琴房，背景不透明度 34% |
 
 ## 生成提示词
+
+### header.png
+
+使用内置 ImageGen 生成，网页版本以 WebP 质量 85 编码。
+
+超宽横向 3:1 无字插画素材，日系二次元歌姬网站顶部的背景。淡藤紫、雾蓝和樱粉色的柔光天空，两端边缘垂下精致通透的紫藤花穗，点缀少许嫩绿色叶片。画面中央横贯左右的狭长区域会被裁成一条极细的横幅，请让花穗垂过左右边缘的腰线，最浓的花只占最左和最右各 8%，中间 84% 留给清透的浅薰衣草色空气、浅粉色光晕、稀疏飘落的小花瓣和细碎的星芒，低对比，避免纯白。细腻梦幻的日本动画背景美术，逆光，水彩质感。满版，无边框、无人物、无文字、无标志、无界面。
 
 ### 首页入口插画
 
@@ -67,7 +74,14 @@ Composition is essential: cluster the entire storytelling scene in the RIGHT 60%
 
 **maintenance.png**
 
-Theme: site under construction. Morning sunlight in a wisteria pergola transformed into a tiny workshop. She is leaning forward with an endearing determined smile, holding a clearly visible silver open-ended wrench upright in one hand as she works on a half-built pastel purple retro computer monitor on a wooden workbench, a small exposed panel of brass gears, tiny bolts and a screwdriver nearby. On its screen a single simple golden triangular construction warning symbol. The little straw-hat cloud hovers next to her at x=49%, excitedly bringing her a small screw. A short lavender and golden-yellow diagonal-striped construction barricade in the lower right foreground. Saturated periwinkle blossoms behind her hair for contrast, touches of honey yellow, glints of warm sunlight. Readable, joyful, no clutter. No words, letters or numbers.
+Theme: site under construction. Morning sunlight in a wisteria pergola transformed into a tiny workshop. The two characters work together on a pastel purple retro computer monitor with exposed brass gears and a glowing golden triangular warning symbol on its screen. The straw-hat cloud leans down with a determined expression and uses both little wings to press the left edge of a lavender vent cover firmly onto the top of the monitor. Nou smiles down at her helper while tightening the silver Phillips screw on the right corner of the very same cover with her purple screwdriver. Show both wings touching the plate and the screwdriver tip seated in the screw. A short lavender and golden-yellow diagonal-striped construction barricade in the lower right foreground. Saturated periwinkle blossoms behind her hair for contrast, touches of honey yellow, glints of warm sunlight. Readable, joyful, no clutter. No words, letters or numbers.
+
+<details>
+<summary>用内置 ImageGen 重绘双人协作动作的提示词（以手持紫柄螺丝刀的版本为底图，网页版本以 WebP 质量 85 导出）</summary>
+
+Use case: illustration-story. Edit this existing anime website illustration, keeping its full 3:2 composition, wisteria workshop, colors and exact character designs. Redraw the central action to show the two characters PHYSICALLY WORKING TOGETHER on ONE part. The cloud must be an active helper. Remove the floating screw entirely. Move the straw-hatted cloud LOWER, down onto the upper left corner of the monitor, leaning in with a determined expression looking down-right at the job. Its two little white rounded feather wings are reaching forward like soft mitts, visibly gripping and pressing down on the left end of a lavender rectangular metal vent cover with three dark parallel vent slits, holding it firmly in place on TOP of the computer. Make the contact absolutely obvious, the white wing tips overlap the plate, add contact shadows and little golden effort lines. Keep its cream cloud face, peach curl, pink cheeks, flower freckles, straw hat, tiny blue oval eyes, no mouth, no human arms or legs. Move the vent cover from the table onto the computer, only ONE such plate. At the RIGHT end of this SAME cover the silver tip of the purple screwdriver held by the girl is firmly inserted into the head of a silver Phillips screw seated in the corner hole of the plate. The screwdriver is nearly vertical, tip touching metal, absolutely NO air gap. Her free hand steadies the far right edge of the monitor. Make her tilt her head and turn her gaze clearly down-left toward her little helper and their shared work with a warm grateful smile. Emphasize their simultaneous cooperation in a triangle of both faces and the shared plate. Let the viewer see the top panel from slightly above. Move the butterfly emblem aside onto the monitor bezel so the cover is unobstructed. Keep the big warning triangle on the screen, gears, barrier, original hairstyle, costume, exquisite fine violet outlines and sunlit translucent watercolor cel shading. Keep all character action on the right two thirds with pale empty mist at left for webpage copy. Full bleed 1536x1024 horizontal. No text, UI, watermark, floating hardware or other characters.
+
+</details>
 
 **not-found.png**
 

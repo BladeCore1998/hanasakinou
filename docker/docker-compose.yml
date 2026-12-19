@@ -17,6 +17,8 @@ services:
       - game-files:/srv/.game-files
     environment:
       GAME_DOMAIN: ${GAME_DOMAIN:-localhost:8000}
+      GAME_UPLOAD_CONCURRENCY: ${GAME_UPLOAD_CONCURRENCY:-8}
+      GAME_UPLOAD_WAIT_SECONDS: ${GAME_UPLOAD_WAIT_SECONDS:-10}
       TZ: ${TZ:-Asia/Shanghai}
       MYSQL_HOST: ${MYSQL_HOST:-mysql}
       MYSQL_PORT: "${MYSQL_PORT:-3306}"

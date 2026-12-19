@@ -1,10 +1,55 @@
+import asyncio
+
+import pytest
 from alembic import command
+from fastapi import HTTPException
+
+from app.services import game_files
 from tests.test_api import sign_in
 from tests.test_profiles import picture
 
 GAMES = "/api/v1/games"
 VERSIONS = GAMES + "/versions"
 FILE = {"path": "index.html", "size": 4}
+
+
+def test_upload_queue():
+    async def run():
+        slots = game_files.UploadSlots(1, 2)
+
+        async def wait_for_upload():
+            async with slots.reserve():
+                return "admitted"
+
+        async with slots.reserve():
+            waiting = asyncio.create_task(wait_for_upload())
+            await asyncio.sleep(0)
+            assert not waiting.done()
+            with pytest.raises(HTTPException) as exc:
+                await wait_for_upload()
+            assert exc.value.status_code == 429
+            assert not waiting.done()
+        assert await waiting == "admitted"
+
+        with pytest.raises(ValueError):
+            async with slots.reserve():
+                raise ValueError("write failed")
+        assert await wait_for_upload() == "admitted"
+
+    asyncio.run(run())
+
+
+def test_upload_timeout_releases_capacity(client, tmp_path):
+    client.app.state.settings.game_storage = str(tmp_path)
+    sign_in(client)
+    version = client.post(VERSIONS, json={"title":"排队", "files":[FILE]}).json()
+    target = f"{VERSIONS}/{version['version']}/files/0?offset=0"
+    slots = client.app.state.upload_slots = game_files.UploadSlots(1, 0.02)
+    with client.portal.wrap_async_context_manager(slots.reserve()):
+        response = client.put(target, content=b"test")
+        assert response.status_code == 429
+        assert response.headers["Retry-After"] == "1"
+    assert client.put(target, content=b"test").status_code == 200
 
 
 def test_game_schema_matches_models(database):

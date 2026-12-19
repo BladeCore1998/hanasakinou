@@ -7,7 +7,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     await page.goto("/maintenance");
     await expect(page.getByRole("heading", { name: "网站检修中" })).toBeVisible();
     await expect(page.getByRole("link", { name: "进入直播间" })).toHaveAttribute("href", site.liveUrl);
-    await page.getByRole("img", { name: /递螺丝/ }).evaluate((img: HTMLImageElement) => img.decode());
+    await page.getByRole("img", { name: /小花浓.*按住.*散热盖.*花咲浓.*拧紧/ }).evaluate((img: HTMLImageElement) => img.decode());
     await page.waitForLoadState("networkidle");
     await page.screenshot({ path: testInfo.outputPath("maintenance.png"), fullPage: true });
 

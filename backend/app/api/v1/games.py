@@ -151,10 +151,7 @@ async def upload(request: Request, db: DB, user: User, version_id: str, index: i
     item = version.files[index]
     target = files.directory(request, version) / str(index)
     db.close()
-    slots = request.app.state.upload_slots
-    if slots.locked():
-        raise HTTPException(429, "当前上传较多，请稍后重试")
-    async with slots:
+    async with request.app.state.upload_slots.reserve():
         await files.store(request, db, version_id, target, item, offset)
     return {"uploaded": True}
 

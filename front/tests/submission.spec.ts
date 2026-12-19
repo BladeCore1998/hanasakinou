@@ -23,6 +23,73 @@ async function start(page: Page, title: string, buffer: Buffer) {
   await button(page,"上传并保存草稿").click();
 }
 
+test("网关返回 413 后从原位置缩小分块，后续分块沿用新大小", async ({page}) => {
+  const limit=1024*1024;
+  const attempts:number[][]=[];
+  await page.route("**/files/0?offset=*", route=>{
+    const request=route.request();
+    const offset=Number(new URL(request.url()).searchParams.get("offset"));
+    const size=request.postDataBuffer()!.length;
+    attempts.push([offset,size]);
+    if (size>limit) return route.fulfill({status:413,contentType:"text/html",body:"Request Entity Too Large"});
+    return route.continue();
+  });
+  await start(page,"分块自动调整",Buffer.alloc(2*limit+123,65));
+  await expect(page.getByRole("status")).toContainText("草稿已保存",{timeout:15000});
+  expect(attempts).toEqual([[0,2*limit+123],[0,limit],[limit,limit],[2*limit,123]]);
+});
+
+test("最小分块仍被网关拒绝时停止重试并提示检查上传限制", async ({page}) => {
+  const sizes:number[]=[];
+  await page.route("**/files/0?offset=*",route=>{
+    sizes.push(route.request().postDataBuffer()!.length);
+    return route.fulfill({status:413,body:""});
+  });
+  await start(page,"网关限制过小",Buffer.alloc(40*1024,65));
+  await expect(page.getByRole("status")).toContainText("服务器上传限制");
+  expect(sizes).toEqual([40*1024,32*1024]);
+});
+
+test("后端返回 413 文件校验错误时保留提示，不重复发送", async ({page}) => {
+  let attempts=0;
+  await page.route("**/files/0?offset=*",route=>{
+    attempts++;
+    return route.fulfill({status:413,json:{detail:"文件大小与清单不符"}});
+  });
+  await start(page,"清单校验失败",Buffer.alloc(1024*1024+1,65));
+  await expect(page.getByRole("status")).toContainText("文件大小与清单不符");
+  expect(attempts).toBe(1);
+});
+
+test("分块遇到 429 后原位重试，成功后继续上传",async({page})=>{
+  const offsets:string[]=[];
+  await page.route("**/files/0?offset=*",route=>{
+    offsets.push(new URL(route.request().url()).searchParams.get("offset")!);
+    if (offsets.length===2) return route.fulfill({status:429,headers:{"Retry-After":"1"},json:{detail:"当前上传较多"}});
+    return route.continue();
+  });
+  await start(page,"限流续传",Buffer.alloc(4*1024*1024+123,65));
+  await expect(page.getByRole("status")).toContainText("草稿已保存",{timeout:15000});
+  expect(offsets).toEqual(["0","4194304","4194304"]);
+});
+
+test("网关持续返回 429 时最多重试三次，可暂停等待并继续",async({page})=>{
+  let attempts=0;
+  await page.route("**/files/0?offset=*",route=>{
+    attempts++;
+    return route.fulfill({status:429,body:"Too Many Requests"});
+  });
+  await start(page,"限流暂停",Buffer.from("<p>retry</p>"));
+  const status=page.getByRole("status");
+  await expect(status).toContainText("自动重试");
+  await button(page,"暂停上传").click();
+  await expect(status).toContainText("已暂停");
+  const paused=attempts;
+  await button(page,"继续上传").click();
+  await expect(status).toContainText("请稍后继续上传",{timeout:15000});
+  expect(attempts-paused).toBe(4);
+});
+
 test("断线后刷新页面，验证原文件，从上次分块继续上传并删除草稿", async ({page}) => {
   test.setTimeout(60000);
   const name="分块续传测试";

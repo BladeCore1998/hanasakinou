@@ -102,6 +102,18 @@ a, button { transition: color .2s, transform .2s, box-shadow .2s; }
 .wrap { width: min(86%, 1160px); margin-inline: auto; }
 
 header { background: #fff; border-bottom: 1px solid var(--line); }
+.site-header:has(+ main > .hero) {
+  --accent: #502d70;
+  --edge: transparent;
+  background:
+    linear-gradient(90deg, var(--edge), #faf6ff80 16% 84%, var(--edge)),
+    var(--tint) url(/wisteria/header.webp) center 48% / cover no-repeat;
+  border-bottom-color: #ffffffa6;
+}
+.site-header:has(+ main > .hero) .artist-name > span { color: #814d87; }
+@media (max-width: 1100px) {
+  .site-header:has(+ main > .hero) { --edge: #faf6ff66; }
+}
 .top, .brand, .top nav, .button,
 .section-title, li, .search, .about {
   display: flex;

@@ -1,4 +1,6 @@
 """Only generated version IDs and integer file slots reach the filesystem."""
+import asyncio
+from contextlib import asynccontextmanager
 import hashlib
 import logging
 import shutil
@@ -31,6 +33,33 @@ ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "game-build"
 if not PACKAGE.is_dir():
     PACKAGE = ROOT.parent / "front/.encore"
+
+
+class UploadSlots:
+    def __init__(self, concurrency: int, wait_seconds: float):
+        self.active = asyncio.Semaphore(concurrency)
+        # 等待中的请求最多与写入数相同，给登录、浏览等接口留出容量。
+        self.capacity = asyncio.Semaphore(2 * concurrency)
+        self.wait_seconds = wait_seconds
+
+    @asynccontextmanager
+    async def reserve(self):
+        if self.capacity.locked():
+            raise self.busy()
+        async with self.capacity:
+            try:
+                async with asyncio.timeout(self.wait_seconds):
+                    await self.active.acquire()
+            except TimeoutError:
+                raise self.busy() from None
+            try:
+                yield
+            finally:
+                self.active.release()
+
+    @staticmethod
+    def busy():
+        return HTTPException(429, "当前上传较多，请稍后重试", headers={"Retry-After": "1"})
 
 
 class Asset(BaseModel):

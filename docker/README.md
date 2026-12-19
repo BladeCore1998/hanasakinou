@@ -96,6 +96,22 @@ Compose 按项目名 `hanasakinou` 管理三个命名卷，沿用原有卷名。
 
 发布前在 `.env` 设置与主站分开的固定游戏主机名 `GAME_DOMAIN`（不带协议或路径），为该主机配置 DNS、HTTPS 和 [Nginx 游戏虚拟主机](../deploy/nginx.conf.example)。API 使用命名卷 `game-files` 保存投稿，备份 MySQL 时同时保存该卷。[接入与部署说明](../docs/小游戏接入与部署.md)列出本地预览、清理与构建步骤。
 
+上传参数可在测试站 `docker/.env.test` 和正式站 `docker/.env` 分开设置。已有配置不填这两项也会采用下面的默认值。
+
+| 变量 | 默认值 | 作用 |
+| --- | --- | --- |
+| `GAME_UPLOAD_CONCURRENCY` | 8 | 每个 API 进程同时接收的文件分块数，范围 1 至 16。另有相同数量的等待名额。 |
+| `GAME_UPLOAD_WAIT_SECONDS` | 10 | 等待空位的最长秒数，范围 0 至 30。设为 0 即关闭排队。 |
+
+更新服务器上的 Compose 文件，将对应环境的 `IMAGE_TAG` 改为包含本次前后端改动的已发布版本。先在测试站验证，再按需更新正式站。仅调整上述两个变量时沿用当前镜像版本，重新执行对应的 `up` 命令即可。
+
+```sh
+# 测试站
+docker compose --env-file docker/.env.test -f docker/docker-compose.yml up -d --pull always --wait
+# 正式站
+docker compose --env-file docker/.env -f docker/docker-compose.yml up -d --pull always --wait
+```
+
 ## 外部访问
 
 `docker-compose.common.yml` 直接读取 `docker/.env` 中的绑定地址和宿主机端口。应用容器仍通过内部网络连接，无需改动 `MYSQL_HOST`、`REDIS_HOST` 和 `RUSTFS_ENDPOINT`。
@@ -124,7 +140,18 @@ docker compose -f docker/docker-compose.common.yml ps
 
 ## 服务器反向代理
 
-Compose 不运行 Nginx。将[代理示例](../deploy/nginx.conf.example)合并到服务器已有的站点配置中，沿用实际域名和证书。两条 `limit_req_zone` 放在 `http` 中，代理规则放在对应的 `server` 中。`/api/v1/` 原样转发到 `127.0.0.1:8000`，其余请求转发到 `127.0.0.1:3000`。
+Compose 不运行 Nginx。将[代理示例](../deploy/nginx.conf.example)合并到服务器已有的站点配置中，沿用实际域名和证书。将 `limit_req_zone` 和 `limit_conn_zone` 放在 `http` 中，代理规则放在对应的 `server` 中。`/api/v1/` 原样转发到 `127.0.0.1:8000`，其余请求转发到 `127.0.0.1:3000`。
+
+小游戏投稿出现 HTTP 413 时，先在浏览器网络面板查看失败请求的响应正文。
+
+- 如果 `PUT /api/v1/games/versions/<版本>/files/<序号>` 返回 HTML 或空响应，检查主站 HTTPS 入口和每层代理的请求体限制及错误日志。文件上传规则应允许至少 4 MiB，示例中该路径的 `client_max_body_size` 为 `50000000`。仅套用通用代理规则可能继承站点的 `32k` 限制。保留其他路径的限制。
+- 如果响应包含「文件大小与清单不符」或「文件超限」，检查后端收到的 `Content-Length`、实际分块长度及 `offset` 与文件清单是否一致。
+- 如果失败的是创建版本或更新资料，检查含封面和清单的独立规则（`8m`）。文件分块只适用于上述 PUT 请求。
+
+小游戏上传出现 HTTP 429 时，按以下两处分别检查。
+
+- **Nginx**　检查错误日志是否出现 `limiting connections` 和 `game_uploads`。示例对每个 IP 限制 4 路，投稿资料和文件上传共享。将 `limit_conn_status 429;` 放在这两条规则内，确保连接超限返回 429。测试站的 API 上游默认是 `127.0.0.1:8001`，正式站是 `127.0.0.1:8000`，合并规则时保留本站实际端口。
+- **后端**　响应含「当前上传较多，请稍后重试」表示队列已满或等待超时。浏览器对文件分块自动重试最多 3 次，默认等待 1、2、4 秒，其他写请求不会自动重放。若反复出现，先检查磁盘写入、带宽和 API 响应时间，再调整上传参数。需要恢复原先的即时拒绝行为时，设并发为 4、等待秒数为 0。
 
 使用 `sudo nginx -t` 检查配置，通过后执行 `sudo systemctl reload nginx`。上面的冒烟检查会分别访问两个回环端口。代理配置完成后，再用实际域名执行 `python deploy/smoke.py https://example.com` 验证同源访问。
 
