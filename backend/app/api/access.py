@@ -1,13 +1,21 @@
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.db import session
 from app.models import Account
 from app.services import accounts
+from app.services.uploads import Uploads
 
 DB = Annotated[Session, Depends(session)]
+
+
+def uploads(request: Request, db: DB, tasks: BackgroundTasks) -> Uploads:
+    return Uploads(db, request.app.state.objects, tasks)
+
+
+Files = Annotated[Uploads, Depends(uploads)]
 
 
 def authenticated(request: Request, db: DB) -> Account:

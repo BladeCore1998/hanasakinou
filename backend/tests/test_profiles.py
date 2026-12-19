@@ -16,9 +16,9 @@ ME = API + "/me"
 USERS = API + "/admin/users"
 
 
-def picture():
+def picture(color="purple"):
     image = BytesIO()
-    Image.new("RGB", (540, 360), "purple").save(image, "PNG")
+    Image.new("RGB", (540, 360), color).save(image, "PNG")
     return base64.b64encode(image.getvalue()).decode()
 
 
@@ -46,7 +46,7 @@ def test_profile_and_avatar_permissions(client):
     assert client.get(url).status_code == 404
 
 
-def test_manage_other_accounts_and_revoke_sessions(client):
+def test_manage_other_accounts_and_revoke_sessions(client, bucket):
     sign_in(client, "owner", True)
     owner = client.get(USERS).json()["users"][0]["id"]
     disable = {"disabled": True}
@@ -65,10 +65,12 @@ def test_manage_other_accounts_and_revoke_sessions(client):
         row, = client.get(USERS, params={"q": "测试花"}).json()["users"]
         assert row["avatar_url"] == profile["avatar_url"]
         assert client.get(row["avatar_url"]).status_code == 200
+        assert len(list(bucket.objects.filter(Prefix="users/avatars/"))) == 1
         path = f"{USERS}/{row['id']}"
         assert client.patch(path + "/profile", json=change).status_code == 200
         assert user.get(ME).json()["nickname"] == "新名字"
         assert user.get(row["avatar_url"]).status_code == 404
+        assert not list(bucket.objects.filter(Prefix="users/avatars/"))
         assert client.put(path + "/status", json=disable).status_code == 200
         assert user.get(ME).json()["username"] is None
         assert user.post(API + "/login", json=creds).status_code == 403

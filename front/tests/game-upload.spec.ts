@@ -3,6 +3,30 @@ import {ZipWriter, Uint8ArrayWriter, TextReader} from "@zip.js/zip.js";
 import {mkdir, writeFile} from "node:fs/promises";
 import {join} from "node:path";
 
+test("缺少游戏封面时展示默认插画，选择和移除自定义封面会更新预览", async ({page})=>{
+  const fallback="/wisteria/game-cover.webp";
+  const game={id:"a",version:"1",title:"星星",description:"",reason:"",state:"approved",
+    created:1,live:true,author_nickname:null,cover_url:null};
+  await page.route("**/api/v1/me",route=>route.fulfill({json:{
+    username:"artist",nickname:"画师",admin:false,email:null,avatar_url:null
+  }}));
+  await page.route("**/api/v1/games",route=>route.fulfill({json:[
+    game,{...game,id:"b",version:"2",title:"春日",cover_url:"/spring.webp"}
+  ]}));
+  await page.goto("/games");
+  const cover=page.getByAltText("星星封面");
+  await expect(cover).toHaveAttribute("src",fallback);
+  await expect.poll(()=>cover.evaluate(img=>(img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByAltText("春日封面")).toHaveAttribute("src","/spring.webp");
+  await page.getByRole("button",{name:"投稿游戏"}).click();
+  const preview=page.getByAltText("默认封面预览");
+  await expect(preview).toHaveAttribute("src",fallback);
+  await page.getByLabel("游戏封面").setInputFiles("public/spring.webp");
+  await expect(page.getByAltText("封面预览",{exact:true})).toHaveAttribute("src",/^data:image/);
+  await page.getByRole("button",{name:"移除",exact:true}).click();
+  await expect(preview).toHaveAttribute("src",fallback);
+});
+
 test("HTML 草稿、预览、审核、SDK 记分、ZIP 更新与下架",async({page})=>{
   test.setTimeout(60000);
   page.setDefaultTimeout(10000);

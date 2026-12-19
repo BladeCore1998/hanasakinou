@@ -36,8 +36,8 @@ function MemberRow({ user, username, busy, run }: {
   return <li className="member-row">
     <Avatar username={user.username} src={editing && reset ? null : user.avatar_url}/>
     <div className="member-identity">
-      <strong>{identity}</strong>
-      <small>{user.nickname}</small>
+      <strong>{user.nickname}</strong>
+      <small>{identity}</small>
     </div>
     <span className="role-label">{user.admin ? "管理员" : "普通用户"}</span>
     <span className="member-state" data-disabled={user.disabled}>{user.disabled ? "已停用" : "正常"}</span>

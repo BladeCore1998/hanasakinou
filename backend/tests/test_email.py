@@ -67,19 +67,39 @@ def test_verification_message(purpose, action):
     assert "cid:" + avatar["Content-ID"][1:-1] in html
 
 
-def test_review_message_escapes_author_and_moderator_text(monkeypatch):
-    from app.config import Settings
-
-    sent = []
-    monkeypatch.setattr(mail, "_send", lambda settings, msg: sent.append(msg))
-    settings = Settings(_env_file=None, mail_from="sender@example.com")
-    mail.send_review(settings, EMAIL, "<花灯>", "投稿已退回", "请修改 <说明> & 封面")
-    msg = BytesParser(policy=policy.default).parsebytes(sent[0].as_bytes())
-    assert msg["To"] == EMAIL and msg["From"] == settings.mail_from
-    assert "投稿已退回" in msg["Subject"]
-    assert "请修改 <说明> & 封面" in msg.get_body(("plain",)).get_content()
+@pytest.mark.parametrize(
+    ("result", "reason", "label"),
+    [
+        ("投稿已退回", "请修改 <说明> & 封面\n再提交", "退回原因"),
+        ("投稿已退回", "", "退回原因"),
+        ("审核通过，作品已上线", "谢谢投稿", "管理员说明"),
+        ("管理员已下架作品", "", "管理员说明"),
+    ],
+)
+def test_review_message(result, reason, label):
+    sender = "sender@example.com"
+    msg = mail.review_message(sender, EMAIL, "<花灯>", result, reason)
+    msg = BytesParser(policy=policy.default).parsebytes(msg.as_bytes())
+    assert msg["To"] == EMAIL and msg["From"] == sender
+    assert result in msg["Subject"]
+    plain = msg.get_body(("plain",)).get_content()
     html = msg.get_body(("html",)).get_content()
-    assert "&lt;花灯&gt;" in html and "&lt;说明&gt; &amp; 封面" in html
+    assert "<花灯>" in plain and "&lt;花灯&gt;" in html and "<花灯>" not in html
+    rejected = result == "投稿已退回"
+    for body in (plain, html):
+        assert result in body and "我的投稿" in body
+        assert (label in body) == bool(reason)
+        assert ("编辑资料" in body) == rejected
+        assert ("上传新版" in body) == rejected
+    if reason:
+        assert reason in plain
+        expected = "请修改 &lt;说明&gt; &amp; 封面<br>再提交" if rejected else reason
+        assert expected in html
+    images = [part for part in msg.walk() if part.get_content_type() == "image/png"]
+    assert len(images) == 2
+    for part in images:
+        assert part.get_content_disposition() == "inline"
+        assert "cid:" + part["Content-ID"][1:-1] in html
 
 
 def test_leading_zero_and_invalid_code_formats(client, inbox, monkeypatch):

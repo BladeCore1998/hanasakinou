@@ -11,8 +11,26 @@ from fastapi import HTTPException
 from app.config import Settings
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
-TEMPLATE = (TEMPLATES / "verification.html").read_text(encoding="utf-8")
+LAYOUT = (TEMPLATES / "mail.html").read_text(encoding="utf-8")
+VERIFICATION = (TEMPLATES / "verification.html").read_text(encoding="utf-8")
+REVIEW = (TEMPLATES / "review.html").read_text(encoding="utf-8")
+REVIEW_NOTE = (TEMPLATES / "review-note.html").read_text(encoding="utf-8")
 AVATAR = (TEMPLATES / "avatar.png").read_bytes()
+GAMEPAD = (TEMPLATES / "gamepad.png").read_bytes()
+REVIEW_REJECTED = "投稿已退回"
+
+
+def _add_html(message: EmailMessage, body: str) -> EmailMessage:
+    avatar_id = make_msgid(domain="hanasakinou.local")
+    html = LAYOUT.format(
+        subject=escape(str(message["Subject"])), avatar=avatar_id[1:-1], body=body
+    )
+    message.add_alternative(html, subtype="html")
+    part = message.get_body(preferencelist=("html",))
+    part.add_related(
+        AVATAR, maintype="image", subtype="png", cid=avatar_id, disposition="inline"
+    )
+    return part
 
 
 def verification_message(
@@ -36,9 +54,7 @@ def verification_message(
         f"花咲浓Official ✿ {greeting}\n{prompt}\n\n"
         f"{action}验证码：{code}\n{validity}\n\n{caution}\n"
     )
-    avatar_id = make_msgid(domain="hanasakinou.local")
-    html = TEMPLATE.format(
-        avatar=avatar_id[1:-1],
+    body = VERIFICATION.format(
         greeting=greeting,
         prompt=prompt,
         action=action,
@@ -46,10 +62,7 @@ def verification_message(
         validity=validity,
         caution=caution.replace("\n", "<br>"),
     )
-    message.add_alternative(html, subtype="html")
-    message.get_body(preferencelist=("html",)).add_related(
-        AVATAR, maintype="image", subtype="png", cid=avatar_id, disposition="inline"
-    )
+    _add_html(message, body)
     return message
 
 
@@ -57,27 +70,53 @@ def deliver(settings: Settings, address: str, purpose: str, code: str) -> None:
     _send(settings, verification_message(settings.mail_from, address, purpose, code))
 
 
-def send_review(settings: Settings, address: str, title: str, result: str, reason: str) -> None:
-    """审核已提交，发信失败不能让管理员重复执行审核。"""
+def review_message(
+    sender: str, address: str, title: str, result: str, reason: str
+) -> EmailMessage:
     message = EmailMessage()
-    message["From"] = settings.mail_from
+    message["From"] = sender
     message["To"] = address
     message["Subject"] = f"花咲浓Official · 小游戏{result}"
-    note = f"\n\n管理员说明\n{reason}" if reason else ""
-    footer = "登录花咲浓官网，进入「小游戏」里的「我的投稿」可以查看和管理作品。"
-    message.set_content(f"你好，\n\n你的小游戏《{title}》有了新的审核结果。\n{result}。{note}\n\n{footer}\n")
-    comment = f'<p style="white-space:pre-wrap">管理员说明<br>{escape(reason)}</p>' if reason else ""
-    message.add_alternative(
-        '<div lang="zh-CN" style="max-width:480px;margin:auto;padding:24px;color:#432f40;'
-        'font:16px/1.8 sans-serif;overflow-wrap:anywhere;background:#fff6fa;border-radius:20px">'
-        '<strong style="color:#884161">花咲浓Official · 小游戏投稿</strong>'
-        f'<h2 style="font-size:20px">{escape(result)}</h2>'
-        f'<p>你的作品《{escape(title)}》</p>{comment}'
-        f'<p style="color:#625567;font-size:14px">{footer}</p></div>',
-        subtype="html",
+    if result == REVIEW_REJECTED:
+        label = "退回原因"
+        heading = "期待你的下一版 ♪"
+        footer = (
+            "到「小游戏」的「我的投稿」重新送审。\n"
+            "只改封面或文字，选「编辑资料」。\n"
+            "更新游戏文件，选「上传新版」。"
+        )
+    else:
+        label = "管理员说明"
+        heading = "查看和管理作品"
+        footer = "登录后进入「小游戏」的「我的投稿」。"
+    note = f"\n\n{label}\n{reason}" if reason else ""
+    message.set_content(
+        f"花咲浓Official · 小游戏投稿\n\n《{title}》{result}。{note}\n\n{heading}\n{footer}\n"
     )
+    gamepad_id = make_msgid(domain="hanasakinou.local")
+    comment = ""
+    if reason:
+        comment = REVIEW_NOTE.format(
+            label=label, reason="<br>".join(escape(reason).splitlines())
+        )
+    body = REVIEW.format(
+        result=escape(result),
+        title=escape(title),
+        note=comment,
+        gamepad=gamepad_id[1:-1],
+        heading=heading,
+        footer=footer.replace("\n", "<br>"),
+    )
+    _add_html(message, body).add_related(
+        GAMEPAD, maintype="image", subtype="png", cid=gamepad_id, disposition="inline"
+    )
+    return message
+
+
+def send_review(settings: Settings, address: str, title: str, result: str, reason: str) -> None:
+    """审核已提交，发信失败不能让管理员重复执行审核。"""
     try:
-        _send(settings, message)
+        _send(settings, review_message(settings.mail_from, address, title, result, reason))
     except HTTPException as exc:
         logging.getLogger("uvicorn.error").warning("game_review_mail_failed status=%s", exc.status_code)
 

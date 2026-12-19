@@ -17,7 +17,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, undefer
 
 from app.models import Game, GameVersion
-from app.services.game_objects import build_key, cover_key
+from app.services.objects import build_key, cover_key
 
 SINGLE = 50_000_000
 TOTAL = 100_000_000

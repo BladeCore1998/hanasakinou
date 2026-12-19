@@ -8,6 +8,7 @@
 | [hero.png](hero.png) · 1998 × 787 | [hero.webp](../../../front/public/wisteria/hero.webp) | 首页。人脸中心约在横向 71% 处，左侧留给标题和问候语 |
 | [record.png](record.png) · 1254 × 1254 | [record.webp](../../../front/public/wisteria/record.webp) | 首页歌单卡片，紫藤唱片与金色音符 |
 | [gamepad.png](gamepad.png) · 1254 × 1254 | [gamepad.webp](../../../front/public/wisteria/gamepad.webp) | 首页小游戏卡片，羽翼手柄与宝石按键 |
+| [game-cover.png](game-cover.png) · 1672 × 941 | [game-cover.webp](../../../front/public/wisteria/game-cover.webp) · 960 × 540 | 小游戏默认封面。花咲浓手握白紫色手柄 |
 | [live.png](live.png) · 1254 × 1254 | [live.webp](../../../front/public/wisteria/live.webp) | 首页直播间卡片，粉色小电视与心形荧幕 |
 | [avatar.png](avatar.png) · 1254 × 1254 | [avatar.webp](../../../front/public/wisteria/avatar.webp) | 旧版闭眼头像，留作备选 |
 | [nou-portrait.png](nou-portrait.png) | [nou-portrait.webp](../../../front/public/wisteria/nou-portrait.webp) | 关于我和账号页。根据 B 站原头像和本站紫藤插画重绘，网页使用 600 × 600 的圆形裁切 |
@@ -28,6 +29,12 @@
 使用内置 ImageGen 生成，网页版本以 WebP 质量 85 编码。
 
 超宽横向 3:1 无字插画素材，日系二次元歌姬网站顶部的背景。淡藤紫、雾蓝和樱粉色的柔光天空，两端边缘垂下精致通透的紫藤花穗，点缀少许嫩绿色叶片。画面中央横贯左右的狭长区域会被裁成一条极细的横幅，请让花穗垂过左右边缘的腰线，最浓的花只占最左和最右各 8%，中间 84% 留给清透的浅薰衣草色空气、浅粉色光晕、稀疏飘落的小花瓣和细碎的星芒，低对比，避免纯白。细腻梦幻的日本动画背景美术，逆光，水彩质感。满版，无边框、无人物、无文字、无标志、无界面。
+
+### game-cover.png
+
+使用内置 ImageGen 生成，依次参考[角色设定图](../花咲浓-角色设定图-低跟花扣鞋版.png)、[站点头像](../../../front/public/wisteria/nou-portrait.webp)和[手柄](../../../front/public/wisteria/gamepad.webp)。网页版本以 WebP 质量 88 编码。
+
+绘制一张 16:9 横版小游戏默认封面。参考图一的花咲浓人设和图二的面容，画成简洁精致的日系 Q 版半身小插画。银白长发，细辫，紫蝶额链，淡紫花朵发饰，冰蓝大眼睛。她稍稍歪头，专注又开心地玩游戏，双手握着一只小巧的白紫手柄，简化图三的手柄，背面朝向观众，背面只有一颗紫色爱心。干净的紫色轮廓、柔和赛璐璐色块，形象在小缩略图中也清晰。人物居中，两边留足空白，眼睛和整个手柄都放在画面中间 55% 高度内以适应宽屏裁切。纯浅薰衣草紫底，点缀两三颗小十字星。无文字，无边框，无标志，无场景，无其他角色。
 
 ### 首页入口插画
 

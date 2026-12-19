@@ -9,10 +9,10 @@ from sqlalchemy.orm import Session, undefer
 
 from app.models import Game, GameVersion
 from app.services.game_files import PURGING, checksum, media_type
-from app.services.game_objects import GameObjects, StorageError, build_key, cover_key
+from app.services.objects import ObjectStore, StorageError, build_key, cover_key
 
 
-def migrate(db: Session, storage: Path, objects: GameObjects, *, apply: bool, keep_cover_data: bool):
+def migrate(db: Session, storage: Path, objects: ObjectStore, *, apply: bool, keep_cover_data: bool):
     active = (select(GameVersion).join(Game, GameVersion.game_id == Game.id)
               .where(Game.author_id.is_not(None), GameVersion.state != PURGING)
               .options(undefer(GameVersion.files)).order_by(GameVersion.id))

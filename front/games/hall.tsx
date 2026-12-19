@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
-import { ArrowRight, Gamepad2, Upload, FolderOpen, ImagePlus, UserRound, X, Sparkles, Play, Link2 } from "lucide-react";
+import { ArrowRight, Upload, FolderOpen, ImagePlus, UserRound, X, Sparkles, Play, Link2 } from "lucide-react";
 import { useViewer } from "@/services/api";
 import { Account } from "@/components/account";
 import { catalog, versions, decide, editDetails, removeVersion, type Game } from "@/services/games";
@@ -14,6 +14,7 @@ import { upload } from "./upload";
 import { LocalPreview, preparePreview, type Preview } from "./local-preview";
 
 const labels = {draft:"草稿",pending:"待审核",approved:"已通过",rejected:"已退回",uploading:"上传中"};
+const defaultCover = "/wisteria/game-cover.webp";
 
 type Editor = {mode:"upload";previous?:Game} | {mode:"details"|"resume";previous:Game};
 
@@ -111,7 +112,9 @@ function Submit({user,editor,cancel,done}:{user:string;editor:Editor;cancel:()=>
     {task && <small>《{task.title}》 · 请用原文件续传，已传部分将自动跳过。上传任务保留至 {new Date((task.created+86400)*1000).toLocaleString("zh-CN")}。</small>}
     {resubmit && <small>沿用此版本的游戏文件。审核通过后，新资料才会在大厅显示。</small>}
     {!task && <><div className="gh-art">
-      <div className="gh-thumbnail">{picture?<Image src={picture} alt="封面预览" width={288} height={162} unoptimized/>:<Gamepad2 size={34}/>}</div>
+      <div className="gh-thumbnail">
+        <Image src={picture || defaultCover} alt={picture?"封面预览":"默认封面预览"} width={288} height={162} unoptimized/>
+      </div>
       <div>
         <input hidden type="file" aria-label="游戏封面" accept="image/jpeg,image/png,image/webp" ref={picker}
           onChange={e=>{chooseCover(e.target.files?.[0]);e.target.value="";}}/>
@@ -119,7 +122,7 @@ function Submit({user,editor,cancel,done}:{user:string;editor:Editor;cancel:()=>
           <button type="button" disabled={busy} onClick={()=>picker.current?.click()}><ImagePlus/>{picture?"更换封面":"上传封面"}</button>
           {picture && <button type="button" disabled={busy} onClick={()=>{setCover(previous?.cover_url?null:undefined);setMessage("");}}>移除</button>}
         </div>
-        <small>选填，建议 16:9 横图。JPG、PNG 或 WebP，限 5 MB。</small>
+        <small>未上传时使用默认封面。建议 16:9 横图，支持 JPG、PNG 或 WebP，限 5 MB。</small>
       </div>
     </div>
     <label>游戏名称<input name="title" required maxLength={60} disabled={busy} value={title} onChange={e=>setTitle(e.target.value)}/></label>
@@ -177,12 +180,14 @@ function Share({id}:{id:string}) {
 function Card({item,review,moderation,update,act,busy}:{item:Game;review:boolean;moderation:boolean;update:(mode:Editor["mode"])=>void;act?:(action:string)=>void;busy:boolean}) {
   const path=moderation?"/admin/games":"/games";
   const uploading=item.state==="uploading";
+  const cover=uploading?null:item.cover_url;
   const requested=item.live && item.hide_request!=null;
   const expired=uploading && item.expired;
   return <article className="gh-card">
     <div className="gh-cover"><span>社区作品</span>
-      {item.cover_url && !uploading?<Image src={item.cover_url} alt={item.title+"封面"} width={640} height={360} unoptimized/>:
-        <Gamepad2 size={70} strokeWidth={1.25}/>}</div>
+      <Image src={cover || defaultCover} className={cover?undefined:"gh-default-cover"}
+        alt={item.title+"封面"} width={640} height={360} unoptimized/>
+    </div>
     <div className="gh-body">
       {act && <small>{requested?"下架申请中":item.live?"已上线":expired?"上传已过期":labels[item.state]}　{new Date(item.created*1000).toLocaleString("zh-CN")}</small>}
       <h2>{item.title}</h2>

@@ -15,7 +15,7 @@ from app.api.access import DB, User, Admin
 from app.models import Game, GameVersion as Version, GameScore, Account
 from app.services import accounts, game_files as files, mail
 from app.services.images import thumbnail
-from app.services.game_objects import StorageError, cover_key
+from app.services.objects import StorageError, cover_key
 
 router = APIRouter(prefix="/games")
 assets = APIRouter()
@@ -266,7 +266,7 @@ def review(request: Request, tasks: BackgroundTasks, db: DB, admin: Admin, versi
     elif data.action == "reject" and version.state == "pending":
         version.state = "rejected"
         version.reason = reason
-        message = "投稿已退回"
+        message = mail.REVIEW_REJECTED
     else:
         raise HTTPException(409, "请刷新版本状态")
     version.preview_key = None

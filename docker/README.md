@@ -86,7 +86,16 @@ uv run --env-file .env.test uvicorn app.main:app --host 127.0.0.1 --port 8000 --
 | Redis | 使用默认用户和 `REDIS_HOST`、`REDIS_PORT` 连接。`REDIS_DB` 可选 0 至 15。`REDIS_PASSWORD` 留空或省略时关闭认证，设置后 Redis 和健康检查使用同一密码。 |
 | RustFS | `RUSTFS_ENDPOINT` 留空时 API 使用容器内 S3 地址，也可填写完整的 HTTP 或 HTTPS 地址。`RUSTFS_REGION` 和 `RUSTFS_BUCKET` 设置区域和桶名。`RUSTFS_CONSOLE_ENABLE=true` 默认启用管理控制台。 |
 
-在服务器本机打开 [RustFS 管理控制台](http://127.0.0.1:9001)，选择 [Key Login](https://docs.rustfs.com/en/administration/console)，使用 `docker/.env` 的 `RUSTFS_ACCESS_KEY` 作为管理员账号、`RUSTFS_SECRET_KEY` 作为密码。新部署需自行设置这两个值。小游戏 API 需要独立的 `RUSTFS_APP_ACCESS_KEY` 和 `RUSTFS_APP_SECRET_KEY`，仅授予相应私有桶 `games/*` 下对象的读、写、删除权限。测试与正式环境各自配置。
+在服务器本机打开 [RustFS 管理控制台](http://127.0.0.1:9001)，选择 [Key Login](https://docs.rustfs.com/en/administration/console)，使用 `docker/.env` 的 `RUSTFS_ACCESS_KEY` 作为管理员账号、`RUSTFS_SECRET_KEY` 作为密码。新部署需自行设置这两个值。
+
+API 使用独立的 `RUSTFS_APP_ACCESS_KEY` 和 `RUSTFS_APP_SECRET_KEY`。测试与正式环境各自配置。已部署小游戏的站点也需要扩展应用密钥的权限，并[迁移旧封面和头像](../docs/歌单与管理后台.md#迁移已有封面和头像)。桶保持私有，缺少凭据时需要读写 RustFS 的接口返回 503。
+
+| 对象前缀 | 用途 | 应用权限 |
+| --- | --- | --- |
+| `games/*` | 小游戏文件及封面 | GetObject、PutObject、DeleteObject |
+| `songs/covers/*` | 自定义歌曲封面 | GetObject、PutObject、DeleteObject |
+| `users/avatars/*` | 用户头像 | GetObject、PutObject、DeleteObject |
+| `songs/imports/*` | 确认导入的歌单 CSV | PutObject |
 
 Compose 按项目名 `hanasakinou` 管理三个命名卷，沿用原有卷名。更换桶名会初始化新桶，已有对象需单独迁移。
 

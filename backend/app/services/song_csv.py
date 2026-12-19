@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.models import Song
 from app.repositories.catalog import catalog
 from app.schemas import Payload, SongIn, new_song_id
+from app.services.uploads import Uploads
 
 COLUMNS = {
     "id": "歌曲编号",
@@ -125,7 +126,7 @@ def parse_songs(content: str) -> list[SongIn]:
     return songs
 
 
-def import_songs(db: Session, data: ImportSongs) -> dict[str, int]:
+def import_songs(db: Session, data: ImportSongs, uploads: Uploads) -> dict[str, int]:
     rows = parse_songs(data.content)
     query = select(Song).where(Song.id.in_([row.id for row in rows]))
     if not data.preview:
@@ -148,6 +149,8 @@ def import_songs(db: Session, data: ImportSongs) -> dict[str, int]:
             for key, value in row.model_dump(exclude={"id"}).items():
                 setattr(song, key, value)
             if row.release_id:
-                song.cover_hash = song.cover_data = None
+                uploads.replace_image(song, None)
+    db.flush()
+    uploads.store_csv(data.content)
     db.commit()
     return result

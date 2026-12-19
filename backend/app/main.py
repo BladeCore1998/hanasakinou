@@ -14,7 +14,7 @@ from app.api.v1.games import assets
 from app.config import Settings
 from app.db import build_engine
 from app.services.game_files import UploadSlots, sweep_history
-from app.services.game_objects import GameObjects, StorageError
+from app.services.objects import ObjectStore, StorageError
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -43,7 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.engine = build_engine(settings)
-        app.state.objects = GameObjects(settings) if settings.game_storage_backend == "rustfs" else None
+        app.state.objects = ObjectStore(settings) if settings.game_storage_backend == "rustfs" else None
         app.state.upload_slots = UploadSlots(
             settings.game_upload_concurrency, settings.game_upload_wait_seconds
         )
@@ -68,8 +68,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(StorageError)
     async def storage_unavailable(request: Request, exc: StorageError):
-        logger.error("game_storage_error request_id=%s %s", request.state.request_id, exc)
-        return JSONResponse({"detail": "游戏存储暂不可用"}, status_code=503,
+        logger.error("object_storage_error request_id=%s %s", request.state.request_id, exc)
+        return JSONResponse({"detail": "文件存储暂不可用"}, status_code=503,
                             headers={"Retry-After": "3"})
 
     @app.middleware("http")

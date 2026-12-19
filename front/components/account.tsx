@@ -224,7 +224,10 @@ export function Account({ admin = false, expanded = false }: { admin?: boolean; 
       <div className="account">
         {!expanded && <>
           <Avatar username={data.username} src={data.avatar_url} size={38}/>
-          <span className="account-id">{data.email ?? data.username}<small>{data.nickname}</small></span>
+          <span className="account-id">
+            {data.nickname ?? data.email ?? data.username}
+            {data.nickname && <small>{data.email ?? data.username}</small>}
+          </span>
           {admin && !data.admin && <span>此账号没有管理权限</span>}
           {admin && <Link href="/account">我的账号</Link>}
         </>}

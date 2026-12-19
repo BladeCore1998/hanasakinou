@@ -27,6 +27,14 @@ for (const [width, height] of [[1440, 950], [390, 844], [768, 1024]]) {
   });
 }
 
+test("用户页共用导航栏背景图", async ({ page }) => {
+  for (const path of ["/", "/songs", "/games", "/about", "/account"]) {
+    await page.goto(path);
+    const background = await page.locator(".site-header").evaluate(header => getComputedStyle(header).backgroundImage);
+    expect(background, path).toContain("/wisteria/header.webp");
+  }
+});
+
 test("按歌名搜索并显示匹配结果", async ({ page }) => {
   const title = "樱花草";
   await page.goto("/");

@@ -24,7 +24,15 @@ def cover_key(version_id, digest):
     return f"games/covers/{version_id}/{digest}.webp"
 
 
-class GameObjects:
+def song_cover_key(song_id: str, digest: str) -> str:
+    return f"songs/covers/{song_id}/{digest}.webp"
+
+
+def avatar_key(user_id: int, digest: str) -> str:
+    return f"users/avatars/{user_id}/{digest}.webp"
+
+
+class ObjectStore:
     def __init__(self, settings: Settings):
         self.bucket = settings.rustfs_bucket
         self.client = None
@@ -98,7 +106,7 @@ class GameObjects:
             try:
                 return body.read()
             except (BotoCoreError, OSError) as error:
-                raise StorageError(f"封面读取失败 {key}") from error
+                raise StorageError(f"对象读取失败 {key}") from error
 
     def discard(self, key):
         try:

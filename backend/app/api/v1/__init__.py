@@ -1,4 +1,3 @@
-import hashlib
 import pathlib
 from typing import Annotated, Literal
 
@@ -6,7 +5,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from sqlalchemy import delete, func, select, text
-from app.api.access import Admin, DB, User, require_admin
+from app.api.access import Admin, DB, Files, User, require_admin
 from app.api.v1 import games
 from app.models import Account, EmailCode, EncoreRound, Login, Song, Game, GameVersion, GameScore
 from app.repositories.catalog import catalog, move_song
@@ -29,8 +28,10 @@ from app.schemas import (
 )
 from app.services import accounts, covers, verification
 from app.services.images import thumbnail
+from app.services.objects import avatar_key, song_cover_key
 from app.services.song_art import apply_song
 from app.services.song_csv import ImportSongs, export_songs, import_songs
+from app.services.uploads import read_image
 
 router = APIRouter(prefix="/api/v1")
 HEAD = ScriptDirectory.from_config(
@@ -64,13 +65,13 @@ def me(db: DB, request: Request) -> Viewer:
 
 
 @router.patch("/me")
-def edit_profile(db: DB, account: User, data: ProfileChange) -> Viewer:
-    if data.avatar is not None:
-        image = thumbnail(data.avatar, size=256)
-        account.avatar_data = image
-        account.avatar_hash = hashlib.sha256(image).hexdigest()
-    elif "avatar" in data.model_fields_set:
-        account.avatar_data = account.avatar_hash = None
+def edit_profile(db: DB, account: User, data: ProfileChange, uploads: Files) -> Viewer:
+    if "avatar" in data.model_fields_set:
+        image = thumbnail(data.avatar, size=256) if data.avatar is not None else None
+        account = db.get(Account, account.id, with_for_update=True, populate_existing=True)
+        if not account or account.disabled:
+            raise HTTPException(401, "请重新登录")
+        uploads.replace_image(account, image)
     account.nickname = data.nickname
     db.commit()
     return accounts.viewer(account)
@@ -82,12 +83,14 @@ def avatar(db: DB, request: Request, user_id: int,
     viewer = accounts.current(db, request)
     if not viewer or (viewer.id != user_id and not viewer.admin):
         raise HTTPException(404, "未找到头像")
-    image = db.scalar(select(Account.avatar_data).where(
+    row = db.execute(select(Account.avatar_data).where(
         Account.id == user_id, Account.avatar_hash == digest
-    ))
-    if not image:
+    )).one_or_none()
+    if row is None:
         raise HTTPException(404, "未找到头像")
-    return Response(image, media_type="image/webp")
+    db.close()
+    image = read_image(request.app.state.objects, avatar_key(user_id, digest), row.avatar_data)
+    return Response(image, media_type="image/webp", headers={"X-Content-Type-Options": "nosniff"})
 
 
 @router.post("/login")
@@ -149,28 +152,33 @@ def download_songs(db: DB, template: bool = False) -> dict[str, str]:
 
 
 @router.post("/admin/songs/import", dependencies=[Depends(require_admin)])
-def upload_songs(db: DB, data: ImportSongs) -> dict[str, int]:
-    return import_songs(db, data)
+def upload_songs(db: DB, data: ImportSongs, uploads: Files) -> dict[str, int]:
+    return import_songs(db, data, uploads)
 
 
 @router.get("/songs/{song_id}/cover/{digest}")
 def song_cover(db: DB, request: Request, song_id: SongKey,
                digest: Annotated[str, Path(pattern=r"^[a-f0-9]{64}$")]) -> Response:
-    song = db.get(Song, song_id)
-    if not song or song.cover_hash != digest:
+    song = db.execute(select(Song.id, Song.published, Song.cover_data).where(
+        Song.id == song_id, Song.cover_hash == digest
+    )).one_or_none()
+    if song is None:
         raise HTTPException(404, "未找到封面")
     if not song.published:
         viewer = accounts.current(db, request)
         if not viewer or not viewer.admin:
             raise HTTPException(404, "未找到封面")
-    return Response(song.cover_data, media_type="image/webp")
+    # 并发加载歌单封面时，不占用数据库连接等待对象存储。
+    db.close()
+    image = read_image(request.app.state.objects, song_cover_key(song.id, digest), song.cover_data)
+    return Response(image, media_type="image/webp", headers={"X-Content-Type-Options": "nosniff"})
 
 
 @router.post("/admin/songs", dependencies=[Depends(require_admin)], status_code=201)
-def add_song(db: DB, data: SongCreate) -> dict[str, bool | str]:
+def add_song(db: DB, data: SongCreate, uploads: Files) -> dict[str, bool | str]:
     song = Song(id=data.id)
-    apply_song(song, data)
     db.add(song)
+    apply_song(song, data, uploads)
     db.commit()
     return {"created": True, "id": data.id}
 
@@ -182,7 +190,7 @@ def reorder_song(db: DB, song_id: SongKey, data: SongMove) -> dict[str, bool]:
 
 
 @router.put("/admin/songs/{song_id}", dependencies=[Depends(require_admin)])
-def edit_song(db: DB, song_id: SongKey, data: SongEdit) -> dict[str, bool]:
+def edit_song(db: DB, song_id: SongKey, data: SongEdit, uploads: Files) -> dict[str, bool]:
     if song_id != data.id:
         raise HTTPException(400, "歌曲编号不可更改")
     song = db.get(Song, song_id, with_for_update=True)
@@ -191,7 +199,7 @@ def edit_song(db: DB, song_id: SongKey, data: SongEdit) -> dict[str, bool]:
     # 在行锁内比对，覆盖封面、排序、批量导入及发布状态的变化。
     if data.original != SongOut.model_validate(song):
         raise HTTPException(409, "歌曲内容或发布状态已变更，本次修改未保存。请先复制需要保留的内容，再刷新页面重新编辑。")
-    apply_song(song, data)
+    apply_song(song, data, uploads)
     db.commit()
     return {"updated": True}
 
@@ -208,8 +216,11 @@ def change_song(db: DB, song_id: SongKey, data: SongStatus) -> dict[str, bool]:
 
 
 @router.delete("/admin/songs/{song_id}", dependencies=[Depends(require_admin)])
-def remove_song(db: DB, song_id: SongKey) -> dict[str, bool]:
-    db.execute(delete(Song).where(Song.id == song_id))
+def remove_song(db: DB, song_id: SongKey, uploads: Files) -> dict[str, bool]:
+    song = db.get(Song, song_id, with_for_update=True)
+    if song:
+        uploads.replace_image(song, None)
+        db.delete(song)
     db.commit()
     return {"deleted": True}
 
@@ -292,11 +303,11 @@ def managed_account(db: DB, admin: Account, user_id: int) -> Account:
 
 
 @router.patch("/admin/users/{user_id}/profile")
-def moderate_profile(db: DB, admin: Admin, user_id: int, data: ManagedProfile):
+def moderate_profile(db: DB, admin: Admin, user_id: int, data: ManagedProfile, uploads: Files):
     user = managed_account(db, admin, user_id)
     user.nickname = data.nickname
     if data.reset_avatar:
-        user.avatar_data = user.avatar_hash = None
+        uploads.replace_image(user, None)
     db.commit()
     return {"updated": True}
 

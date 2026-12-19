@@ -101,9 +101,11 @@ test("注册后编辑资料、管理员处理账号及恢复登录", async ({ pa
   await logout();
   await page.goto("/admin");
   await login("editor", process.env.E2E_PASSWORD!);
+  await expect(page.locator(".account-id small")).toHaveText("editor");
   await page.getByText("用户管理").click();
   const row = page.locator(".member-row").filter({hasText: email});
-  await expect(row).toContainText("紫藤小花");
+  await expect(row.locator(".member-identity strong")).toHaveText("紫藤小花");
+  await expect(row.locator(".member-identity small")).toHaveText(email);
   await row.getByText("编辑资料").click();
   for (const width of [1280, 320]) {
     await page.setViewportSize({width, height: 900});
