@@ -24,7 +24,7 @@ export function Header() {
         </Link>
         <nav aria-label="主导航">
           {pages.map(([href, title]) => (
-            <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>
+            <Link key={href} href={href} aria-current={path === href ? "page" : path.startsWith(href + "/") ? "location" : undefined}>
               {title}
             </Link>
           ))}

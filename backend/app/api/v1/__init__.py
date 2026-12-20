@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Res
 from sqlalchemy import delete, func, select, text
 from app.api.access import Admin, DB, Files, User, require_admin
 from app.api.v1 import games
-from app.models import Account, EmailCode, EncoreRound, Login, Song, Game, GameVersion, GameScore
+from app.models import Account, EmailCode, EncoreRound, Login, Song, Game, GameVersion, GameScore, GameAchievement, GamePlayer
 from app.repositories.catalog import catalog, move_song
 from app.schemas import (
     AccountStatus,
@@ -49,7 +49,7 @@ async def health() -> dict[str, str]:
 def ready(db: DB) -> dict[str, str]:
     if db.scalar(text("SELECT version_num FROM alembic_version")) != HEAD:
         raise HTTPException(503, "数据库需要迁移")
-    for model in (Song, Account, EmailCode, Login, EncoreRound, Game, GameVersion, GameScore):
+    for model in (Song, Account, EmailCode, Login, EncoreRound, Game, GameVersion, GameScore, GameAchievement, GamePlayer):
         db.execute(select(model).limit(0))
     return {"status": "ready"}
 

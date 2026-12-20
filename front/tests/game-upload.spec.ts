@@ -102,7 +102,7 @@ test("缺少游戏封面时展示默认插画，选择和移除自定义封面�
   await expect(preview).toHaveAttribute("src",fallback);
 });
 
-test("HTML 草稿、预览、审核、SDK 记分、ZIP 更新与下架",async({page})=>{
+test("HTML 草稿、预览、审核、SDK 记分和成就、ZIP 更新与下架",async({page,browser},info)=>{
   test.setTimeout(60000);
   page.setDefaultTimeout(10000);
   await page.goto("/account");
@@ -116,7 +116,8 @@ test("HTML 草稿、预览、审核、SDK 记分、ZIP 更新与下架",async({p
   const button=(name:string)=>page.getByRole("button",{name,exact:true});
   const card=page.locator(".gh-card").filter({hasText:title});
   const html=`<!doctype html><meta charset="utf-8"><script src="./hana-sdk.js"></script>
-    <button onclick="play()">回答</button><p>已加载</p>
+    <button onclick="play()">回答</button><button onclick="unlock()">点灯</button>
+    <p>已加载</p><output></output>
     <script>
     (async()=>{
       let isolated=false;
@@ -125,8 +126,17 @@ test("HTML 草稿、预览、审核、SDK 记分、ZIP 更新与下架",async({p
         const progress=await HanaGame.loadProgress();
         await HanaGame.saveProgress({visits:(progress?.visits ?? 0)+1});
         document.body.dataset.visits=(await HanaGame.loadProgress()).visits;
+        document.body.dataset.earned=(await HanaGame.achievements()).entries.length;
       }
     })();
+    async function unlock(){
+      const output=document.querySelector("output");
+      try {
+        const result=await HanaGame.unlockAchievement("lantern","初次点灯","成功点亮一盏花灯");
+        const {entries}=await HanaGame.achievements();
+        output.textContent=(result.newlyUnlocked?"首次":"已有")+entries.length+"项："+entries[0].title;
+      } catch(e){output.textContent=e.message}
+    }
     async function play(){
       try{await HanaGame.submitScore(86,"score","花灯");
       const board=await HanaGame.rankings();
@@ -142,8 +152,11 @@ test("HTML 草稿、预览、审核、SDK 记分、ZIP 更新与下架",async({p
   await page.getByLabel("HTML 或 ZIP").setInputFiles({name:"测验.html",mimeType:"text/html",buffer:Buffer.from(html)});
   await button("本地试玩").click();
   await expect(game.locator("body")).toHaveAttribute("data-visits","1");
+  await expect(game.locator("body")).toHaveAttribute("data-earned","0");
+  await game.getByText("点灯").click();
+  await expect(game.locator("output")).toContainText("已发布的游戏");
   await game.getByText("回答").click();
-  await expect(game.getByText(/已发布的游戏/)).toBeVisible();
+  await expect(game.locator("p")).toContainText("已发布的游戏");
   await button("重新加载游戏").click();
   await expect(game.getByText("已加载")).toBeVisible();
   await button("返回投稿").click();
@@ -153,8 +166,11 @@ test("HTML 草稿、预览、审核、SDK 记分、ZIP 更新与下架",async({p
   await button("上传并保存草稿").click();
   await card.getByText("预览").click();
   await expect(game.locator("body")).toHaveAttribute("data-visits","1");
+  await expect(game.locator("body")).toHaveAttribute("data-earned","0");
+  await game.getByText("点灯").click();
+  await expect(game.locator("output")).toContainText("已发布的游戏");
   await game.getByText("回答").click();
-  await expect(game.getByText(/已发布的游戏/)).toBeVisible();
+  await expect(game.locator("p")).toContainText("已发布的游戏");
   await page.getByText("大厅",{exact:true}).click();
   await button("我的投稿").click();
   await card.getByRole("button",{name:"提交审核",exact:true}).click();
@@ -165,8 +181,44 @@ test("HTML 草稿、预览、审核、SDK 记分、ZIP 更新与下架",async({p
   await button("全部游戏").click();
   await card.getByText("开始游戏").click();
   await expect(game.locator("body")).toHaveAttribute("data-visits","1");
+  await button("我的成就").click();
+  await expect(page.getByRole("dialog")).toContainText("还没有解锁成就");
+  await button("关闭").click();
+  await game.getByRole("button",{name:"点灯"}).click();
+  await expect(game.locator("output")).toHaveText("首次1项：初次点灯");
+  await expect(page.getByRole("status")).toContainText("初次点灯");
   await button("重新加载游戏").click();
   await expect(game.locator("body")).toHaveAttribute("data-visits","2");
+  await expect(game.locator("body")).toHaveAttribute("data-earned","1");
+  await game.getByRole("button",{name:"点灯"}).click();
+  await expect(game.locator("output")).toHaveText("已有1项：初次点灯");
+  await expect(page.getByText("初次点灯")).toHaveCount(0);
+  await button("我的成就").click();
+  const achievement=page.getByRole("dialog").getByRole("listitem");
+  await expect(achievement).toHaveCount(1);
+  await expect(achievement).toContainText("初次点灯");
+  await expect(achievement).toContainText("成功点亮一盏花灯");
+  await expect(achievement.locator("time")).toBeVisible();
+  await button("关闭").click();
+  // A fresh browser has no local save. Signing in should restore only the account's unlocks.
+  const visitor=await browser.newPage({viewport:{width:375,height:800}});
+  await visitor.goto(page.url());
+  const second=visitor.frameLocator(".gh-player iframe");
+  await expect(second.locator("body")).toHaveAttribute("data-earned","0");
+  await second.getByRole("button",{name:"点灯"}).click();
+  await expect(second.locator("output")).toContainText("请登录");
+  await visitor.getByRole("button",{name:"登录",exact:true}).click();
+  const login=visitor.getByRole("dialog");
+  await login.locator("#identity").fill("editor");
+  await login.locator("#password").fill(process.env.E2E_PASSWORD!);
+  await login.getByRole("button",{name:"登录",exact:true}).click();
+  await expect(second.locator("body")).toHaveAttribute("data-earned","1");
+  await expect(second.locator("body")).toHaveAttribute("data-visits","1");
+  await visitor.getByRole("button",{name:"我的成就"}).click();
+  await expect(visitor.getByRole("listitem")).toContainText("初次点灯");
+  await expect.poll(()=>visitor.evaluate(()=>document.documentElement.scrollWidth)).toBe(375);
+  await visitor.screenshot({path:info.outputPath("achievements-mobile.png")});
+  await visitor.close();
   await game.getByText("回答").click();
   await expect(game.getByText("花灯86")).toBeVisible();
   await button("社区排行榜").click();
@@ -330,4 +382,60 @@ test("封面与作者昵称随游戏展示，修改资料后重新审核上架",
   await page.screenshot({path:info.outputPath("published.png"),fullPage:true});
   await card(renamed).getByText("开始游戏").click();
   await expect(page.frameLocator(".gh-player iframe").getByText("Treasure")).toBeVisible();
+});
+
+test("游戏加载显示已读大小、总大小与百分比，失败后可重新加载",async({page},info)=>{
+  const button=(name:string)=>page.getByRole("button",{name,exact:true});
+  await page.goto("/account");
+  await page.locator("#identity").fill("editor");
+  await page.locator("#password").fill(process.env.E2E_PASSWORD!);
+  await button("登录").click();
+  await expect(page.getByText("退出登录")).toBeVisible();
+  await page.goto("/games");
+  await button("投稿游戏").click();
+  const folder=info.outputPath("game");
+  await mkdir(folder,{recursive:true});
+  const html='<link rel="stylesheet" href="game.css?v=1"><script src="start.js"></script>';
+  await writeFile(join(folder,"index.html"),html.padEnd(400_000));
+  await writeFile(join(folder,"game.css")," ".repeat(800_000));
+  await writeFile(join(folder,"start.js"),"document.write('Ready')".padEnd(800_000));
+  await page.getByLabel("游戏目录").setInputFiles(folder);
+  await page.getByLabel("游戏名称").fill("星光花园");
+  await page.getByRole("checkbox").check();
+  await button("上传并保存草稿").click();
+
+  let release!:()=>void;
+  const blocked=new Promise<void>(resolve=>{release=resolve;});
+  await page.route("**/play/**/start.js",async route=>{
+    await blocked;
+    await route.continue();
+  });
+  await page.getByRole("article").filter({hasText:"星光花园"}).getByText("预览").click();
+  const bar=page.getByRole("progressbar",{name:"游戏加载进度"});
+  await expect(bar).toHaveAttribute("aria-valuenow","60");
+  await expect(page.getByText("1.20 MB / 2.00 MB")).toBeVisible();
+  await expect(page.getByText("60%")).toBeVisible();
+  await expect(page.locator(".gh-stage iframe")).toBeHidden();
+  await expect.poll(()=>bar.evaluate(track=>{
+    const style=getComputedStyle(track);
+    const inner=track.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+    const width=track.firstElementChild!.getBoundingClientRect().width;
+    return Math.round(100*width/inner);
+  })).toBe(60);
+  for (const width of [1280,375]) {
+    await page.setViewportSize({width,height:800});
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+    await page.screenshot({path:info.outputPath("loading-"+width+".png")});
+  }
+  release();
+  await expect(bar).toHaveAttribute("aria-valuenow","100");
+  await expect(bar).toBeHidden();
+  const game=page.frameLocator(".gh-player iframe");
+  await expect(game.getByText("Ready")).toBeVisible();
+  await page.route("**/play/**/index.html",route=>route.abort(),{times:1});
+  await button("重新加载游戏").click();
+  await expect(page.locator(".gh-stage").getByRole("alert")).toContainText("游戏加载失败");
+  await button("重新加载游戏").click();
+  await expect(game.getByText("Ready")).toBeVisible();
 });

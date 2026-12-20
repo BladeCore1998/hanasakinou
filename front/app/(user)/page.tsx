@@ -2,11 +2,18 @@ import { ArrowRight, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { ArtistName } from "@/components/artist-name";
 import { site } from "@/lib/content";
+import "./home-motion.css";
 
 export default function Home() {
   return (
     <>
       <section className="hero">
+        <div className="hero-breeze" aria-hidden="true">
+          <div className="petals">
+            {Array.from({ length: 10 }, (_, index) => <i key={index} />)}
+          </div>
+          <div className="butterfly-glow"><i /><i /><i /></div>
+        </div>
         <div className="wrap">
           <div className="intro">
             <h1 aria-label={site.name}><ArtistName /></h1>
@@ -15,8 +22,8 @@ export default function Home() {
           </div>
         </div>
         <svg className="wave" aria-hidden="true" viewBox="0 0 1440 50" preserveAspectRatio="none">
-          <path fill="white" opacity=".6" d="M0 12Q290 66 690 18T1440 10V50H0Z" />
-          <path fill="currentColor" d="M0 24Q280 60 720 24T1440 28V50H0Z" />
+          <path fill="white" opacity=".6" d="M0 18q360 32 720 0t720 0t720 0t720 0V50H0Z" />
+          <path fill="currentColor" d="M0 27q360 28 720 0t720 0t720 0t720 0V50H0Z" />
         </svg>
       </section>
       <nav className="wrap home-cards" aria-label="首页入口">

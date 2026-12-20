@@ -1,24 +1,41 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState } from "react";
-import useSWR from "swr";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import useSWR, { useSWRConfig } from "swr";
 import { z } from "zod";
-import { ArrowLeft, Maximize, RotateCcw, Trophy, X } from "lucide-react";
+import { ArrowLeft, Maximize, Medal, RotateCcw, Trophy, X } from "lucide-react";
 import { Account } from "@/components/account";
 import { useViewer } from "@/services/api";
-import { loadGame, rankings, submitScore, type Game } from "@/services/games";
+import {
+  achievementInput, achievements, addStat, gameProfile, gameStats, loadCloud, loadGame, playPulse,
+  progressInput, rankings, saveCloud, statInput, submitScore, unlockAchievement, type Game,
+} from "@/services/games";
+import { GameLoading, useGameLoading } from "./loading";
+import { achievementKey, confirmProfile, fallbackAvatar, MyAchievements, statsKey, usePlayTime } from "./player-data";
 
 const score = z.object({
   value:z.number().int().positive(), kind:z.enum(["score","speed"]), nickname:z.string().max(12).optional()
 });
-export function Frame({game,url,user,unavailable,login}:{
-  game:Pick<Game,"title"|"live"|"id"|"version">;url:string;user?:string|null;unavailable:boolean;login:()=>void
+export function Frame({game,url,user,unavailable,login,paused=false}:{
+  game:Pick<Game,"title"|"live"|"id"|"version">;url:string;user?:string|null;unavailable:boolean;login:()=>void;paused?:boolean
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const previewSave = useRef<string|null>(null);
-  const [ready,setReady] = useState(false);
+  const loading = useGameLoading(frame);
   const origin = new URL(url).origin;
+  const cloud = useRef({revision:0,busy:false});
+  const consent = useRef<HTMLDialogElement>(null);
+  const permission = useRef<Promise<boolean>|null>(null);
+  const [asking,setAsking] = useState(false);
+  const playSession = usePlayTime(game,user,game.live && !loading && !paused && !asking);
+  const {mutate:refresh} = useSWRConfig();
+  const [notice,setNotice] = useState<{title:string}|null>(null);
+  useEffect(()=>{
+    if (!notice) return;
+    const timer = setTimeout(()=>setNotice(null),3500);
+    return ()=>clearTimeout(timer);
+  },[notice]);
   useLayoutEffect(()=>{
     if (origin === window.location.origin) return;
     let active = true;
@@ -26,7 +43,7 @@ export function Frame({game,url,user,unavailable,login}:{
     let count = 0;
     let windowStart = Date.now();
     async function invoke(method:string,payload:Record<string,unknown>) {
-      if (method==="session") return {loggedIn:!!user, unavailable};
+      if (method==="session") return {loggedIn:!!user, unavailable, live:game.live};
       if (method==="login") { if (!user) login(); return; }
       if (method==="saveProgress" || method==="loadProgress") {
         const key = "hana:progress:"+game.version+":"+(user ?? "local:guest");
@@ -43,6 +60,63 @@ export function Frame({game,url,user,unavailable,login}:{
       if (method==="rankings") {
         if (!game.live) return {entries:[],mine:null};
         return rankings(game.id,payload.kind==="speed"?"speed":"score");
+      }
+      if (method==="getProfile") {
+        if (!user || !game.live || !consent.current) return null;
+        if (!permission.current) {
+          setAsking(true);
+          permission.current=confirmProfile(consent.current).finally(()=>setAsking(false));
+        }
+        if (!await permission.current || !active) return null;
+        const profile=await gameProfile(game,user);
+        return {nickname:profile.nickname,avatar:profile.avatar ?? await fallbackAvatar(user)};
+      }
+      if (method==="loadCloud" || method==="saveCloud") {
+        if (!user || !game.live) throw Error("请登录后在已发布的游戏中使用云存档");
+        if (cloud.current.busy) throw Error("正在同步云存档，请稍后再试");
+        cloud.current.busy=true;
+        try {
+          if (method==="loadCloud") {
+            const saved = await loadCloud(game,user);
+            cloud.current.revision=saved.revision;
+            return saved.value;
+          }
+          const encoded=JSON.stringify(payload.value);
+          if (!encoded || new TextEncoder().encode(encoded).length>65536) throw Error("云存档须为不超过 64 KiB 的 JSON");
+          const saved = await saveCloud(game,user,cloud.current.revision,JSON.parse(encoded));
+          cloud.current.revision=saved.revision;
+          void refresh(statsKey(game,user));
+          return saved;
+        } finally { cloud.current.busy=false; }
+      }
+      if (method==="stats" || method==="playTime") {
+        if (!user || !game.live) return method==="stats" ? {} : 0;
+        if (method==="playTime" && playSession.current) {
+          return (await playPulse(game,user,playSession.current,"tick")).seconds;
+        }
+        const summary=await gameStats(game,user);
+        return method==="stats" ? summary.stats : summary.seconds;
+      }
+      if (method==="addStat") {
+        if (!user || !game.live) throw Error("请登录后在已发布的游戏中提交统计");
+        const result = await addStat(game,user,statInput.parse(payload));
+        void refresh(statsKey(game,user));
+        return result;
+      }
+      if (method==="achievements") {
+        if (!user || !game.live) return {entries:[],inProgress:[]};
+        return achievements(game.id,user);
+      }
+      if (method==="unlockAchievement" || method==="setAchievementProgress") {
+        if (!user || !game.live) throw Error("请登录后在已发布的游戏中解锁成就");
+        const data = method==="unlockAchievement" ? achievementInput.parse(payload) :
+          progressInput.parse({...payload,title:payload.title ?? (typeof payload.id==="string" ? payload.id.slice(0,40) : undefined)});
+        const result = await unlockAchievement(game,user,data);
+        if (active) {
+          if (result.newlyUnlocked) setNotice(result.achievement);
+          void refresh(achievementKey(game.id,user));
+        }
+        return result;
       }
       if (!user || !game.live) throw Error("请登录后在已发布的游戏中提交成绩");
       if (method==="score") {
@@ -61,7 +135,7 @@ export function Frame({game,url,user,unavailable,login}:{
       const msg = event.data;
       if (msg?.channel!=="hana:game:1" || !Number.isSafeInteger(msg.id) || typeof msg.method!=="string") return;
       if (Date.now()-windowStart>10000) {windowStart=Date.now(); count=0;}
-      if (++count>40) return;
+      if (++count>40) return send({error:"SDK 调用过于频繁，请稍后重试"});
       function send(reply:object) {
         if (active) port.postMessage(reply);
         port.close();
@@ -72,12 +146,22 @@ export function Frame({game,url,user,unavailable,login}:{
     }
     window.addEventListener("message",receive);
     return ()=>{active=false; window.removeEventListener("message",receive);};
-  },[game,origin,user,login,unavailable]);
-  return <div className="gh-stage" aria-busy={!ready}>
-    {!ready && <span role="status">正在加载游戏…</span>}
+  },[game,origin,user,login,unavailable,refresh,playSession]);
+  return <div className="gh-stage" aria-busy={!!loading && loading.state!=="error"}>
+    {loading && <GameLoading progress={loading}/>}
     <iframe ref={frame} title={game.title} src={url} referrerPolicy="origin"
-      onLoad={()=>requestAnimationFrame(()=>requestAnimationFrame(()=>setReady(true)))}
       sandbox="allow-scripts"/>
+    {game.live && user && <dialog ref={consent} className="gh-sheet gh-consent" aria-label="游戏资料授权">
+      <h2>允许使用昵称和头像？</h2>
+      <p>《{game.title}》请求读取你的昵称和头像。授权只在本次游玩中有效。</p>
+      <div className="gh-actions">
+        <button onClick={()=>consent.current?.close("deny")}>拒绝</button>
+        <button onClick={()=>consent.current?.close("allow")}>允许本次使用</button>
+      </div>
+    </dialog>}
+    {notice && <div className="gh-unlocked" role="status">
+      <Medal/><div><small>解锁成就</small><strong>{notice.title}</strong></div>
+    </div>}
   </div>;
 }
 
@@ -101,29 +185,34 @@ export function Player({version,mode,moderation=false}:{version:string;mode:"gam
   const {data:viewer,error:offline} = useViewer();
   const {data,error,isValidating,mutate} = useSWR(viewer || offline ? ["launch",mode,version,viewer?.username] : null,()=>loadGame(version,mode),
     {shouldRetryOnError:false,revalidateOnFocus:false,revalidateOnReconnect:false,dedupingInterval:0});
-  const [panel,setPanel] = useState<"login"|"rank"|null>(null);
+  const [panel,setPanel] = useState<"login"|"rank"|"achievements"|null>(null);
   const [run,setRun] = useState(0);
   const container=useRef<HTMLDivElement>(null);
-  const login=()=>setPanel("login");
+  const login=useCallback(()=>setPanel("login"),[]);
   const user=viewer?.username;
+  const panelContent = panel==="login" && !user ? <Account expanded/> :
+    panel==="rank" && data ? <CommunityRanks game={data.game}/> :
+    panel==="achievements" && data?.game.live && user ? <MyAchievements game={data.game} user={user}/> : null;
   return <div className="gh-player" ref={container}>
     <div className="gh-toolbar">
       <Link href={moderation?"/admin/games":"/games"}><ArrowLeft size={17}/> {moderation?"返回审核":"大厅"}</Link>
       <strong>{data?.game.title}</strong>
       {data && <small>V{data.game.version_number}</small>}
       {data && !data.game.live && <small>预览</small>}
+      {data?.game.live && user && <button onClick={()=>setPanel("achievements")} aria-label="我的成就" title="我的成就"><Medal/></button>}
       {data?.game.live && <button onClick={()=>setPanel("rank")} aria-label="社区排行榜"><Trophy/></button>}
       {!user && <button onClick={login}>登录</button>}
       <button aria-label="重新加载游戏" disabled={isValidating} onClick={()=>{setRun(run+1);void mutate().catch(()=>{});}}><RotateCcw/></button>
       <button aria-label="全屏" onClick={()=>document.fullscreenElement?document.exitFullscreen():container.current?.requestFullscreen?.()}><Maximize/></button>
     </div>
     {error ? <p role="alert">{error.status===404?"作品未上线或已下架。":"暂时无法打开游戏，请点击重新加载游戏。"}</p> :
-      data && !isValidating && (viewer || offline) ? <Frame key={version+":"+run+":"+user} {...data}
-      user={user} unavailable={!!offline} login={login}/> : <p>正在加载游戏…</p>}
-    {((panel==="login" && !user) || (panel==="rank" && data)) &&
+      data && !isValidating && (viewer || offline) ? <Frame key={data.game.version+":"+run+":"+(user ?? "")}
+      game={data.game} url={data.url+"?hana-loader=1"} user={user} unavailable={!!offline} login={login} paused={!!panelContent}/> :
+      <div className="gh-stage" aria-busy><GameLoading/></div>}
+    {panelContent &&
       <div className="gh-overlay"><section className="gh-sheet" role="dialog" aria-modal>
         <button className="gh-close" aria-label="关闭" onClick={()=>setPanel(null)}><X/></button>
-        {panel==="login"?<Account expanded/>:data && <CommunityRanks game={data.game}/>}
+        {panelContent}
       </section></div>}
   </div>;
 }

@@ -7,7 +7,7 @@ import { saveProfile, useViewer } from "@/services/api";
 
 const cloudAvatars = ["hello", "wink", "music", "cheer"];
 
-function defaultAvatar(username: string) {
+export function defaultAvatar(username: string) {
   // 注册时随机生成的账号名保持不变，改昵称和重置头像都能找回同一朵云。
   let hash = 0;
   for (const char of username) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;

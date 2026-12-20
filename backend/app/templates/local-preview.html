@@ -7,17 +7,26 @@
   const host = new URL(document.referrer).origin;
   const root = new URL(".", location.href).href;
   const report = error => parent.postMessage({gameError:String(error?.message ?? error)}, host);
+  let loaded = 0, total = 0;
+  function progress(state,bytes=0) {
+    loaded += bytes;
+    parent.postMessage({channel:"hana:loading:1",state,loaded,total},host);
+  }
   const {port1,port2} = new MessageChannel();
   parent.postMessage(root.slice(0,-1), host, [port2]);
   try {
     const parts = await new Promise(resolve => port1.onmessage = e => resolve(e.data));
     port1.close();
+    total = parts.reduce((sum,part) => sum + part.blob.size,0);
+    progress("loading");
     // Blob URLs must be created inside this opaque sandbox, never on the account origin.
     const files = new Map();
     for (const {path,blob} of parts) {
       const type = config.types[path.split(".").pop().toLowerCase()];
       files.set(new URL(path,root).href, blob.slice(0,blob.size,type));
+      if (path!=="index.html" && type!=="text/javascript" && type!=="text/css") loaded += blob.size;
     }
+    progress("loading");
     files.set(root+"hana-sdk.js", new Blob([config.sdk],{type:"text/javascript"}));
     const urls = new Map();
     function key(path,base=root) {
@@ -43,15 +52,21 @@
           (_,start,q,path)=>start+q+key(path,name)+q);
         files.set(name,new Blob([code],{type:blob.type}));
         imports[name]=resolve(name);
+        if (name!==root+"hana-sdk.js") progress("loading",blob.size);
       }
     }
     function css(text,base) {
       return text.replace(/url\(\s*(['"]?)(.*?)\1\s*\)/gi,(_,q,path)=>'url("'+resolve(path,base)+'")');
     }
     for (const [name,blob] of files) {
-      if (blob.type==="text/css") files.set(name,new Blob([css(await blob.text(),name)],{type:blob.type}));
+      if (blob.type==="text/css") {
+        files.set(name,new Blob([css(await blob.text(),name)],{type:blob.type}));
+        progress("loading",blob.size);
+      }
     }
-    const html = await files.get(root+"index.html").text();
+    const entry = files.get(root+"index.html");
+    const html = await entry.text();
+    progress("loading",entry.size);
     const doc = new DOMParser().parseFromString(html,"text/html");
     for (const node of doc.querySelectorAll("[src],link[href],[poster]")) {
       for (const attr of ["src","href","poster"]) {
@@ -65,6 +80,7 @@
     map.textContent = JSON.stringify({imports});
     doc.head.prepend(map);
     document.open();
+    addEventListener("load",()=>progress("ready"),{once:true});
     addEventListener("error",e=>{if(e.message) report(e.message)});
     addEventListener("unhandledrejection",e=>report(e.reason));
     const fetchBlob = window.fetch.bind(window);
@@ -83,6 +99,7 @@
     document.write((doc.doctype?"<!doctype html>":"")+doc.documentElement.outerHTML);
     document.close();
   } catch (error) {
+    progress("error");
     report(error);
   }
 })();

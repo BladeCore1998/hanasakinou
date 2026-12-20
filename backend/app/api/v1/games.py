@@ -12,12 +12,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app.api.access import DB, User, Admin
+from app.api.v1 import game_players
 from app.models import Game, GameVersion as Version, GameScore, Account
 from app.services import accounts, game_files as files, mail
 from app.services.images import thumbnail
 from app.services.objects import StorageError, cover_key
 
 router = APIRouter(prefix="/games")
+router.include_router(game_players.router)
 assets = APIRouter()
 
 
@@ -408,6 +410,13 @@ def asset(request: Request, db: DB, version_id: str, token: str, name: str):
     elif not version.preview_key or version.preview_key != token or version.preview_until < time():
         raise HTTPException(404)
     prefix = f"{play_base(request)}/{version_id}/{token}/"
+    if name == "index.html" and request.query_params.get("hana-loader") == "1":
+        # Keep the original entry and Range responses intact. Only the player requests this shell.
+        html = (files.ROOT / "app/templates/game-loader.html").read_text(encoding="utf-8")
+        sizes = [(item["path"], item["size"]) for item in version.files]
+        manifest = json.dumps(sizes, separators=(",", ":")).replace("<", "\\u003c")
+        return Response(html.replace("/*FILES*/", manifest), media_type="text/html",
+                        headers=files.game_headers(prefix))
     result = files.serve(request, version, name, token != "live", prefix)
     db.close()
     return result

@@ -40,7 +40,7 @@ def upgrade():
     op.create_index("ix_game_best", "game_scores", ["game_id", "kind", "value"])
     op.bulk_insert(games, [dict(id="encore", published="encore-v1")])
     op.bulk_insert(versions, [dict(
-        id="encore-v1", game_id="encore", title="花咲浓的圣诞返场",
+        id="encore-v1", game_id="encore", title="圣诞浓浓大合成",
         description="拖一拖，松手落下。合成九阶挂饰，点亮返场舞台！",
         state="approved", created=int(time()), reason="",
         files=[{"path": name} for name in (

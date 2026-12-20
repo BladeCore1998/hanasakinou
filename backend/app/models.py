@@ -147,3 +147,27 @@ class GameScore(Base):
     value: Mapped[int]
     name: Mapped[str] = mapped_column(String(12))
     updated: Mapped[int] = mapped_column(BigInteger)
+
+
+class GameAchievement(Base):
+    __tablename__ = "game_achievements"
+    game_id: Mapped[str] = mapped_column(ForeignKey("games.id", ondelete="CASCADE"), primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True)
+    achievement_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    title: Mapped[str] = mapped_column(String(40))
+    description: Mapped[str] = mapped_column(String(120))
+    unlocked_at: Mapped[int | None] = mapped_column(BigInteger)
+    progress: Mapped[int] = mapped_column(server_default="100")
+
+
+class GamePlayer(Base):
+    __tablename__ = "game_players"
+    game_id: Mapped[str] = mapped_column(ForeignKey("games.id", ondelete="CASCADE"), primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True)
+    cloud: Mapped[object | None] = mapped_column(JSON, deferred=True)
+    revision: Mapped[int] = mapped_column(default=0)
+    cloud_updated: Mapped[int | None] = mapped_column(BigInteger)
+    stats: Mapped[dict[str, int]] = mapped_column(JSON, default=dict)
+    played_ms: Mapped[int] = mapped_column(BigInteger, default=0)
+    play_session: Mapped[str | None] = mapped_column(String(32))
+    heartbeat_at: Mapped[int | None] = mapped_column(BigInteger)

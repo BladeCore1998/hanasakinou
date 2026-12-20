@@ -23,9 +23,23 @@ for (const [width, height] of [[1440, 950], [390, 844], [768, 1024]]) {
     await expect(page.locator("main .song")).toHaveCount(0);
     await expect(page.getByText("樱花草")).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    await page.screenshot({ path: testInfo.outputPath("home-" + width + ".png"), fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath("home-" + width + ".png"), fullPage: true, animations: "disabled" });
   });
 }
+
+test("首页背景动效遵循系统减少动态效果设置", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("switch", { name: "背景动效" })).toHaveCount(0);
+  await expect.poll(() => main.evaluate(element =>
+    element.getAnimations({ subtree: true }).some(animation => animation.effect?.getTiming().iterations === Infinity)
+  )).toBe(true);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(() => main.evaluate(element => element.getAnimations({ subtree: true }).length)).toBe(0);
+  await expect(main.getByRole("link", { name: /歌单/ })).toBeVisible();
+});
 
 test("用户页共用导航栏背景图", async ({ page }) => {
   for (const path of ["/", "/songs", "/games", "/about", "/account"]) {

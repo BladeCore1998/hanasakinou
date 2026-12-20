@@ -10,5 +10,5 @@ export function proxy(request: NextRequest) {
 
 // 只改写已发布的前台页面，让未知地址继续返回 404。
 export const config = {
-  matcher: ["/", "/songs", "/about", "/account", "/games"],
+  matcher: ["/", "/songs", "/about", "/account", "/games", "/games/guide"],
 };

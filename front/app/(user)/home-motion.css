@@ -1,0 +1,161 @@
+.hero-breeze { display: none; }
+.hero .wave { pointer-events: none; overflow: hidden; }
+.home-card:is(:hover, :focus-visible) { box-shadow: 0 12px 28px #64488926; }
+@media (prefers-reduced-motion: reduce) {
+  .home-card { transition: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-breeze {
+    display: block;
+    position: absolute;
+    inset: 0;
+    container-type: size;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .hero > .wrap { position: relative; }
+
+  /* 下落和翻转使用不同节奏，让花瓣在同一阵风里各自打转。 */
+  .petals i {
+    --sway: 4vw;
+    --fall: 100cqh;
+    --petal: #bc86ea;
+    position: absolute;
+    width: clamp(18px, 1.9vw, 32px);
+    aspect-ratio: 1.7;
+    opacity: 0;
+    animation: petal-fall 10s linear infinite;
+  }
+  .petals i::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 98% 5% 85% 16% / 92% 12% 88% 16%;
+    background: radial-gradient(ellipse at 22% 0%, white 8%, #fce7ff 48%, transparent 56%),
+      linear-gradient(145deg, white, var(--petal) 57%, #ffe6fb 85%);
+    box-shadow: inset 0 0 2px white, 0 1px 3px #9965cd33;
+    animation: petal-turn 3.8s ease-in-out infinite alternate;
+    animation-delay: inherit;
+  }
+  .petals i:nth-child(even) { --sway: -5vw; --petal: #f494c0; width: clamp(14px, 1.4vw, 23px); }
+  .petals i:nth-child(even)::before { animation-duration: 3.2s; animation-direction: alternate-reverse; }
+  .petals i:nth-child(3n)::before { animation-duration: 2.7s; }
+  .petals i:nth-child(1) { left: 2%; animation-delay: -5s; }
+  .petals i:nth-child(2) { left: 7%; animation-duration: 12s; animation-delay: -2.3s; }
+  .petals i:nth-child(3) { left: 25%; --fall: 24cqh; animation-duration: 6s; animation-delay: -3s; }
+  .petals i:nth-child(4) { left: 34%; top: 71%; --fall: 30cqh; animation-duration: 7s; animation-delay: -5s; }
+  .petals i:nth-child(5) { left: 49%; --sway: 2.5vw; animation-duration: 11s; animation-delay: -7s; }
+  .petals i:nth-child(6) { left: 55%; --sway: -3vw; animation-delay: -1.3s; }
+  .petals i:nth-child(7) { left: 57%; animation-duration: 13s; animation-delay: -10s; }
+  .petals i:nth-child(8) { left: 91%; animation-delay: -3s; }
+  .petals i:nth-child(9) { left: 91%; animation-duration: 9s; animation-delay: -7.5s; }
+  .petals i:nth-child(10) { left: 98%; animation-duration: 12s; animation-delay: -6.5s; }
+
+  /* 蝴蝶在原图的 (54%, 42%)。宽屏按图宽换算纵向裁切，手机按图高换算横向裁切。 */
+  .butterfly-glow {
+    position: absolute;
+    left: 54%;
+    top: max(42%, 32% + 3.94vw);
+    width: clamp(64px, 7vw, 118px);
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    border-radius: 50%;
+    background: radial-gradient(#fffce980, #ffe1fc44 45%, transparent 70%);
+    animation: butterfly-light 3s ease-in-out infinite alternate;
+  }
+  .butterfly-glow i, .intro h1::before, .intro h1::after {
+    position: absolute;
+    width: 16%;
+    aspect-ratio: .78;
+    background: #fffef4;
+    clip-path: polygon(50% 0, 61% 37%, 100% 50%, 61% 63%, 50% 100%, 39% 63%, 0 50%, 39% 37%);
+    animation: home-twinkle 3.6s ease-in-out infinite;
+  }
+  .butterfly-glow i:first-child { left: 7%; top: 32%; }
+  .butterfly-glow i:nth-child(2) { right: 16%; top: 5%; animation-delay: -1.2s; }
+  .butterfly-glow i:last-child { right: 2%; bottom: 22%; width: 11%; animation-delay: -2.4s; }
+  .intro h1 { position: relative; }
+  .intro h1::before, .intro h1::after {
+    content: "";
+    width: .17em;
+    left: -.23em;
+    top: .05em;
+    background: #ffbe73;
+    animation-delay: -.7s;
+  }
+  .intro h1::after { left: auto; right: .52em; top: .24em; width: .13em; background: #b78ae6; animation-delay: -2s; }
+
+  /* 每条曲线包含两个相同的波形，移动一个视口宽度后无缝衔接。 */
+  .hero .wave path { animation: home-wave 18s linear infinite; }
+  .hero .wave path + path { animation-duration: 24s; animation-direction: reverse; }
+
+  .intro > *, .home-card { animation: home-arrive .6s cubic-bezier(.2, .75, .25, 1) backwards; }
+  .intro .roman { animation-delay: 80ms; }
+  .intro p { animation-delay: 140ms; }
+  .intro .artist-name > span::before { animation: bow-settle .75s .2s backwards; }
+  .songs-card { animation-delay: 180ms; }
+  .games-card { animation-delay: 240ms; }
+  .live-card { animation-delay: 300ms; }
+
+  .home-card:active { transform: scale(.97); transition-duration: 80ms; }
+  @media (hover: hover) {
+    .hero .about-link svg, .home-card svg { transition: transform .3s; }
+    .home-card:is(:hover, :focus-visible) svg { transform: translateX(4px); }
+    .hero .about-link:is(:hover, :focus-visible) svg,
+    .live-card:is(:hover, :focus-visible) svg { transform: translate(3px, -3px); }
+    .home-card:is(:hover, :focus-visible):not(:active) { transform: translateY(-5px); }
+    .home-card::before { transition: transform .45s cubic-bezier(.2, .8, .3, 1.2); }
+    .songs-card:is(:hover, :focus-visible)::before { transform: rotate(24deg) scale(1.07); }
+    .games-card:is(:hover, :focus-visible)::before { animation: gamepad-rock .6s ease-out; }
+    .live-card:is(:hover, :focus-visible)::before { animation: tv-pulse .7s ease-out; }
+  }
+
+  @media (max-width: 1000px) {
+    .petals i:nth-child(2), .petals i:nth-child(5), .petals i:nth-child(8) { display: none; }
+    .petals i:first-child { left: -.75%; --sway: 1.5vw; }
+  }
+  @media (max-width: 760px) {
+    .petals i:nth-child(6) { display: none; }
+  }
+  @media (max-width: 600px) {
+    .hero-breeze { bottom: 26%; }
+    .petals i:nth-child(odd) { --sway: 8vw; --fall: 84cqh; }
+    .petals i:nth-child(3) { left: 19%; animation-duration: 9s; }
+    .petals i:nth-child(4) { display: none; }
+    .petals i:nth-child(7) { left: 75%; }
+    .petals i:nth-child(9) { left: 85%; }
+    .butterfly-glow { left: calc(91% - 94cqh); }
+  }
+}
+
+@keyframes petal-fall {
+  0% { opacity: 0; transform: translateY(-100%); }
+  12%, 82% { opacity: .9; }
+  100% { opacity: 0; transform: translateY(var(--fall)); }
+}
+@keyframes petal-turn {
+  from { transform: translateX(0) rotate(-28deg) rotateX(15deg); }
+  to { transform: translateX(var(--sway)) rotate(74deg) rotateX(65deg); }
+}
+@keyframes butterfly-light { from { opacity: .55; scale: .9; } to { opacity: 1; scale: 1.12; } }
+@keyframes home-twinkle {
+  0%, 100% { opacity: .2; transform: scale(.55) rotate(-15deg); }
+  45% { opacity: 1; transform: scale(1.12) rotate(8deg); }
+}
+@keyframes home-wave { to { transform: translateX(-100%); } }
+@keyframes home-arrive { from { opacity: .55; translate: 0 14px; } }
+@keyframes bow-settle {
+  from { transform: translateY(-40%) rotate(-16deg) scale(.65); opacity: 0; }
+  45% { transform: rotate(22deg) scale(1.1); }
+  72% { transform: rotate(4deg); }
+}
+@keyframes gamepad-rock {
+  25% { transform: translateY(-5%) rotate(-10deg); }
+  55% { transform: translateY(-3%) rotate(7deg); }
+  80% { transform: rotate(-3deg); }
+}
+@keyframes tv-pulse {
+  25%, 65% { transform: scale(1.09); }
+  45% { transform: scale(.99); }
+}

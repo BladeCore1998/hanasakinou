@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactElement } from "react";
 import useSWR, { useSWRConfig } from "swr";
-import { ArrowRight, Upload, FolderOpen, ImagePlus, UserRound, X, Sparkles, Play, Link2 } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, Upload, FolderOpen, ImagePlus, UserRound, X, Play, Link2 } from "lucide-react";
 import { useViewer } from "@/services/api";
 import { Pagination } from "@/components/song-tools";
 import { listGames, decide, editDetails, removeVersion, type Game, type GameView, type VersionSummary } from "@/services/games";
@@ -137,11 +137,34 @@ function Submit({user,editor,cancel,done}:{user:string;editor:Editor;cancel:()=>
     </div>
     <small>{files.length===1?files[0].name:files.length?"已选择 "+files.length+" 个文件":"单 HTML 可直接上传。ZIP 或目录的根目录需要 index.html。"}</small>
     <small>单文件 ≤ 50 MB，展开后合计 ≤ 100 MB，最多 200 个文件。请将依赖一并打包。</small>
-    <small>本地试玩不会上传文件或写入排行榜。</small>
+    <small>本地试玩不会上传文件、读取玩家资料或写入账号数据。</small>
+    <Link className="gh-guide" href="/games/guide" target="_blank" rel="noopener noreferrer">
+      <BookOpen/>查看开发指南与示例<ArrowUpRight/>
+    </Link>
     {preview && <LocalPreview preview={preview} user={user} close={()=>setPreview(undefined)}/>}
-    <details><summary>接入排行榜 SDK（可选）</summary>
-      <p>在入口页添加下面的脚本。平台自动提供 SDK 文件。公开发布后，登录玩家可提交最佳成绩。</p>
-      <pre>{'<script src="./hana-sdk.js"></script>\n<script>\n  async function finish(points) {\n    await HanaGame.submitScore(points);\n    return HanaGame.rankings();\n  }\n</script>'}</pre>
+    <details><summary>接入 HanaGame SDK（可选）</summary>
+      <p>在入口页引入平台提供的脚本。发布后，登录玩家可以同步存档、统计和成就。请在游戏开始时读取云存档，结算时保存。</p>
+      <pre>{`<script src="./hana-sdk.js"></script>
+<script>
+  async function start() {
+    const { loggedIn, live } = await HanaGame.session();
+    if (loggedIn && live) return HanaGame.loadCloud();
+    return HanaGame.loadProgress();
+  }
+  async function finish(points) {
+    const { loggedIn, live } = await HanaGame.session();
+    if (!loggedIn || !live) return HanaGame.saveProgress({ points });
+    await HanaGame.saveCloud({ points });
+    const { value } = await HanaGame.addStat("rounds");
+    await HanaGame.setAchievementProgress(
+      "ten_rounds", Math.min(100, value * 10), "完成十局"
+    );
+    await HanaGame.submitScore(points);
+    return HanaGame.rankings();
+  }
+</script>`}</pre>
+      <p>用 HanaGame.achievements()、stats() 和 playTime() 查询成就、统计和累计游玩秒数。调用 getProfile() 时，玩家可选择是否提供昵称和头像。</p>
+      <p>请处理网络异常。云存档冲突时先读取最新进度，重复累加统计会多记一次。</p>
     </details>
     {!task && <label><input type="checkbox" required/> 我确认拥有作品及素材的发布权限</label>}
     </>}
@@ -285,7 +308,7 @@ export function Hall({reviewPanel: ReviewPanel}:{reviewPanel?:ComponentType<{rev
     const reason=prompts[action]?window.prompt(prompts[action]+"（最多 200 字）"):"";
     if (target && !window.confirm("确认上线《"+target.title+"》V"+target.version_number+"？"+
       (item.live?"当前上线的 V"+item.version_number+" 将被替换。":""))) return;
-    if (action==="delete" && !window.confirm("确认永久删除《"+item.title+"》V"+item.version_number+"？删除后无法恢复。若这是最后一个版本，作品排行榜也会清空。")) return;
+    if (action==="delete" && !window.confirm("确认永久删除《"+item.title+"》V"+item.version_number+"？删除后无法恢复。若这是最后一个版本，排行榜和所有玩家在本作的云存档、统计、游玩时长和成就也会清空。")) return;
     if (reason===null || (confirm[action] && !window.confirm("确认"+confirm[action]+"《"+item.title+"》？"))) return;
     if (reason.length>200) {setNotice("原因不能超过 200 字");return;}
     setBusy(true);
@@ -300,9 +323,12 @@ export function Hall({reviewPanel: ReviewPanel}:{reviewPanel?:ComponentType<{rev
   }
   function switchTo(key:GameView) {setTab(key);setPage(1);setEditing(undefined);setNotice("");}
   const list=<section className={moderation?"game-review":"gh"} ref={hall} aria-busy={isValidating}>
-    {!moderation && <div className="gh-head"><div><small><Sparkles size={16}/> HANA ARCADE</small><h1>小游戏大厅</h1></div>
-      {user?<button className="gh-primary" onClick={()=>{setNotice("");setEditing({mode:"upload"});}}><Upload/>投稿游戏</button>:
-        <Link className="gh-primary" href="/account">登录后投稿 <ArrowRight/></Link>}
+    {!moderation && <div className="gh-head"><div><small>HANA ARCADE</small><h1>小游戏大厅</h1></div>
+      <div className="gh-actions">
+        <Link href="/games/guide" prefetch={false} target={editing?"_blank":undefined} rel="noopener"><BookOpen/>开发指南</Link>
+        {user?<button className="gh-primary" onClick={()=>{setNotice("");setEditing({mode:"upload"});}}><Upload/>投稿游戏</button>:
+          <Link className="gh-primary" href="/account">登录后投稿 <ArrowRight/></Link>}
+      </div>
     </div>}
     <nav className={moderation?"manager-filters":"gh-actions"} aria-label="游戏分类">
       {!moderation && <>

@@ -220,6 +220,8 @@ test("检修时前台关闭，后台仍可预览和审核投稿",async({page})=>
   maintenance.port=String(Number(maintenance.port)+1);
   await page.goto(maintenance.origin+"/games?review=1");
   await expect(page.getByText("网站检修中")).toBeVisible();
+  await page.goto(maintenance.origin+"/games/guide");
+  await expect(page.getByText("网站检修中")).toBeVisible();
   await page.goto(maintenance.origin+"/admin");
   await button(page,"游戏审核").click();
   await expect(page).toHaveURL(maintenance.origin+"/admin/games");

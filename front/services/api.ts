@@ -23,12 +23,12 @@ class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
-export async function request<T>(path: string, schema: z.ZodType<T>, method = "GET", data?: object, user?: string) {
+export async function request<T>(path: string, schema: z.ZodType<T>, method = "GET", data?: object, user?: string, keepalive = false) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
   try {
     const response = await fetch("/api/v1/" + path, {
-      method, cache: "no-store", signal: controller.signal, credentials: "same-origin",
+      method, keepalive, cache: "no-store", signal: controller.signal, credentials: "same-origin",
       headers: {
         "X-Hana-Client": "web", "Content-Type": "application/json",
         ...(user && { "X-Hana-Account": user }),

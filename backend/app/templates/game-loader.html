@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>加载游戏</title>
+<script>
+(async () => {
+  const host = new URL(document.referrer).origin;
+  const files = /*FILES*/;
+  const total = files.reduce((sum, [,size]) => sum + size, 0);
+  let loaded = 0;
+  function report(state = "loading") {
+    parent.postMessage({channel:"hana:loading:1", state, loaded, total}, host);
+  }
+  report();
+  try {
+    const response = await fetch("./index.html");
+    if (!response.ok || !response.body) throw Error();
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    document.open();
+
+    // Let the browser load relative resources normally. Count each packaged path once,
+    // even when the game adds cache keys or the opaque sandbox hides response sizes.
+    const pending = new Map(files.map(([path,size]) => [new URL(path,location.href).href,size]));
+    pending.delete(new URL("./index.html",location.href).href);
+    function countResources(entries) {
+      for (const entry of entries) {
+        const url = entry.name.split(/[?#]/,1)[0];
+        if (!pending.has(url)) continue;
+        loaded += pending.get(url);
+        pending.delete(url);
+      }
+    }
+    const observer = new PerformanceObserver(list => {
+      const before = loaded;
+      countResources(list.getEntries());
+      if (loaded > before) report();
+    });
+    observer.observe({entryTypes:["resource"]});
+    function ready() {
+      countResources(observer.takeRecords());
+      observer.disconnect();
+      report("ready");
+    }
+    addEventListener("load", () => {
+      // Include artwork requested by the game's first render without waiting for later levels.
+      if (loaded < total) setTimeout(ready,150);
+      else ready();
+    }, {once:true});
+
+    // Read the entry only once, including games that embed every asset in one HTML file.
+    let last = 0;
+    while (true) {
+      const {value,done} = await reader.read();
+      if (done) break;
+      loaded += value.byteLength;
+      const now = performance.now();
+      if (now-last >= 50) {
+        last = now;
+        report();
+      }
+      document.write(decoder.decode(value,{stream:true}));
+    }
+    report();
+    document.write(decoder.decode());
+    document.close();
+  } catch {
+    report("error");
+  }
+})();
+</script>

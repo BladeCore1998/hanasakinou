@@ -1,16 +1,123 @@
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from alembic import command
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 
 from app.services import game_files
-from tests.test_api import sign_in
+from tests.test_api import HEADERS, sign_in
 from tests.test_profiles import picture
 
 GAMES = "/api/v1/games"
 VERSIONS = GAMES + "/versions"
 FILE = {"path": "index.html", "size": 4}
+
+
+def publish_game(client, title):
+    game = client.post(VERSIONS, json=dict(title=title, files=[FILE])).json()
+    base = VERSIONS + "/" + game["version"]
+    assert client.put(base + "/files/0", content=b"play").is_success
+    assert client.post(base + "/author?action=finish").is_success
+    assert client.post(base + "/author?action=submit").is_success
+    assert client.post(base + "/review", json={"action": "publish"}).is_success
+    return game
+
+
+def test_achievement_keeps_the_first_unlock_per_player_and_game(client):
+    sign_in(client, admin=True)
+    game = publish_game(client, "花灯")
+    other = publish_game(client, "花园")
+    url = f"{GAMES}/{game['id']}/achievements"
+    data = dict(version=game["version"], id="first_win", title="初胜", description="赢得第一局")
+    assert client.get(url).json() == {"entries": []}
+    first = client.post(url, json=data).json()
+    assert first["newlyUnlocked"] is True
+    entry = first["achievement"]
+    assert entry["unlockedAt"] > 0
+    assert entry == dict(id="first_win", title="初胜", description="赢得第一局", unlockedAt=entry["unlockedAt"])
+    assert client.post(url, json=dict(data, title="重复")).json() == {
+        "newlyUnlocked": False, "achievement": entry,
+    }
+    assert client.get(url).json() == {"entries": [entry]}
+    assert client.get(f"{GAMES}/{other['id']}/achievements").json() == {"entries": []}
+    sign_in(client, "another")
+    assert client.get(url).json() == {"entries": []}
+    assert client.post(url, json=data).json()["newlyUnlocked"] is True
+
+
+def test_achievement_requires_current_account_and_live_version(client):
+    sign_in(client, admin=True)
+    game = publish_game(client, "回廊")
+    url = f"{GAMES}/{game['id']}/achievements"
+    base = VERSIONS + "/" + game["version"]
+    data = dict(version=game["version"], id="clear", title="通关")
+    stale = {"X-Hana-Account": "other"}
+    assert client.get(url, headers=stale).status_code == 409
+    assert client.post(url, json=data, headers=stale).status_code == 409
+    for invalid in ({"account_id": 1}, {"id": "../fake"}, {"id": "a"*65}, {"title": "  "},
+                    {"title": "花"*41}, {"description": "花"*121}, {"unlockedAt": 1}):
+        assert client.post(url, json={**data, **invalid}).status_code == 422
+    assert client.get(url).json() == {"entries": []}
+    entry = client.post(url, json=data).json()["achievement"]
+    assert entry["description"] == ""
+    revision = client.post(base + "/details", json={"title": "新回廊"}).json()
+    newer = dict(data, version=revision["version"])
+    assert client.post(url, json=newer).status_code == 403
+    review = VERSIONS + "/" + revision["version"] + "/review"
+    assert client.post(review, json={"action": "publish"}).is_success
+    assert client.post(url, json=data).status_code == 403
+    assert client.post(url, json=newer).json() == {"newlyUnlocked": False, "achievement": entry}
+    second = client.post(url, json=dict(newer, id="all", title="全收集")).json()["achievement"]
+    assert client.get(url).json() == {"entries": [second, entry]}
+    assert client.post(review, json={"action": "hide"}).is_success
+    assert client.get(url).status_code == 404
+    assert client.post(url, json=newer).status_code == 403
+    assert client.post(base + "/review", json={"action": "publish"}).is_success
+    assert client.get(url).json() == {"entries": [second, entry]}
+    client.post("/api/v1/logout")
+    assert client.get(url).status_code == 401
+    assert client.post(url, json=data).status_code == 401
+
+
+def test_achievement_simultaneous_players(client):
+    from threading import Barrier
+
+    sign_in(client, admin=True)
+    game = publish_game(client, "双人赛")
+    url = f"{GAMES}/{game['id']}/achievements"
+    start = Barrier(2, timeout=5)
+
+    def unlock(player):
+        for i in (range(10) if player is client else reversed(range(10))):
+            start.wait()
+            result = player.post(url, json=dict(version=game["version"], id=f"finish_{i}", title="完赛"))
+            assert result.is_success, result.text
+            assert result.json()["newlyUnlocked"]
+
+    with TestClient(client.app, headers=HEADERS) as other, ThreadPoolExecutor(max_workers=2) as pool:
+        sign_in(other, "teammate")
+        list(pool.map(unlock, [client, other]))
+
+
+def test_achievement_limit_still_allows_retries(client):
+    sign_in(client, admin=True)
+    game = publish_game(client, "摘星")
+    url = f"{GAMES}/{game['id']}/achievements"
+
+    def unlock(key):
+        return client.post(url, json=dict(version=game["version"], id=key, title=key))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = [r.json() for r in pool.map(unlock, ["first", "first"])]
+        assert sorted(r["newlyUnlocked"] for r in results) == [False, True]
+        assert results[0]["achievement"] == results[1]["achievement"]
+        for i in range(98):
+            assert unlock(str(i)).is_success
+        assert sorted(r.status_code for r in pool.map(unlock, ["left", "right"])) == [200, 409]
+    assert not unlock("first").json()["newlyUnlocked"]
+    assert len(client.get(url).json()["entries"]) == 100
 
 
 def test_manage_one_card_per_game_and_stable_version_numbers(client):
@@ -97,6 +204,7 @@ def test_delete_submission_protects_live_build_and_cleans_last_scores(client, bu
     client.post(base + "/author?action=submit")
     assert client.post(base + "/review", json={"action": "publish"}).is_success
     assert client.post(public + "/scores", json=dict(version=game["version"], value=7)).is_success
+    assert client.post(public + "/achievements", json=dict(version=game["version"], id="win", title="获胜")).is_success
     assert client.delete(base + "?state=approved").status_code == 409
     for state in ("pending", "rejected", "approved"):
         revision = client.post(base + "/details", json={"title": state}).json()
@@ -114,6 +222,7 @@ def test_delete_submission_protects_live_build_and_cleans_last_scores(client, bu
         assert client.get(VERSIONS + "?review=true").json() == []
         assert client.get(client.get(public + "/launch").json()["url"]).content == b"play"
         assert client.get(public + "/rankings").json()["mine"]["value"] == 7
+        assert client.get(public + "/achievements").json()["entries"][0]["id"] == "win"
     assert client.post(base + "/review", json={"action": "hide"}).is_success
     assert client.delete(base + "?state=approved").is_success
     assert client.get(VERSIONS).json() == []
@@ -473,6 +582,33 @@ def test_fixed_game_host_and_version_path(client):
     assert client.get(origin + GAMES).status_code == 404
     assert client.get(f"https://{vid}.test-game.hanasakinou.cn" + sdk).status_code == 404
     assert client.get(origin + "/play/live/halo.js").status_code == 404
+
+
+def test_game_loader_only_exposes_sizes_in_authorized_sandbox(client):
+    sign_in(client, admin=True)
+    extra = {"path": "data/</script>.json", "size": 2}
+    item = client.post(VERSIONS, json={"title": "加载测试", "files": [FILE, extra]}).json()
+    base = VERSIONS + "/" + item["version"]
+    for index, content in enumerate((b"play", b"{}")):
+        assert client.put(f"{base}/files/{index}", content=content).is_success
+    assert client.post(base + "/author?action=finish").is_success
+    entry = client.get(base + "/launch").json()["url"]
+    loader = entry + "?hana-loader=1"
+    response = client.get(loader)
+    assert response.status_code == 200
+    assert r'[["index.html",4],["data/\u003c/script>.json",2]]' in response.text
+    assert "sha256" not in response.text and "rustfs" not in response.text
+    assert response.headers["cache-control"] == "no-store"
+    original = client.get(entry)
+    assert original.content == b"play"
+    assert response.headers["content-security-policy"] == original.headers["content-security-policy"]
+    assert client.post(base + "/author?action=submit").is_success
+    assert client.post(base + "/review", json={"action":"publish"}).is_success
+    assert client.get(loader).status_code == 404
+    live = client.get(GAMES + "/" + item["id"] + "/launch").json()["url"] + "?hana-loader=1"
+    assert client.get(live).text == response.text
+    assert client.post(base + "/review", json={"action":"hide"}).is_success
+    assert client.get(live).status_code == 404
 
 
 def test_local_preview_isolated_from_hosted_versions(client):

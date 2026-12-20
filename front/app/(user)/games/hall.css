@@ -1,7 +1,7 @@
 .gh {width:min(1100px,92%);margin:clamp(24px,5vw,64px) auto 64px;scroll-margin-top:88px}
 .gh-head,.gh-actions,.gh-toolbar {display:flex;align-items:center;gap:10px}
 .gh-head {justify-content:space-between;margin-bottom:24px}
-.gh-head small {display:flex;align-items:center;gap:8px;letter-spacing:3px;font:700 12px var(--sans);color:var(--accent)}
+.gh-head small {display:block;letter-spacing:3px;font:700 12px var(--sans);color:var(--accent)}
 .gh h1 {font:var(--page-title);margin:6px 0 0}
 .gh h2,.gh-sheet h2 {font:var(--section-title);font-size:21px;margin:4px 0}
 .gh-actions {flex-wrap:wrap}
@@ -71,6 +71,8 @@
 .gh-form :is(input:not([type=checkbox],[type=file]),textarea) {width:100%;padding:10px;border:1px solid var(--field);border-radius:10px;background:var(--paper)}
 .gh-form pre {white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);padding:12px}
 .gh-form summary {cursor:pointer;color:var(--accent)}
+.gh-form .gh-guide {justify-self:start;padding:0;border:0}
+.gh-form .gh-guide:hover {text-decoration:underline}
 .gh-close {position:absolute;right:14px;top:14px;z-index:1}
 .gh-player {background:#211836;color:white;position:relative;width:100%;min-height:100svh}
 .gh-toolbar {height:48px;padding:0 12px;gap:6px}
@@ -78,9 +80,58 @@
 .gh-toolbar strong {flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
 .gh-player iframe {display:block;border:0;width:100%;height:100svh;background:white}
 .gh-stage {position:relative}
-.gh-stage[aria-busy=true] iframe {visibility:hidden}
-.gh-stage>span {position:absolute;inset:35% 0 auto;text-align:center}
-.gh-player:fullscreen iframe {height:calc(100dvh - 48px)}
+.gh-stage:has(.gh-loading) {height:100svh}
+.gh-loading + iframe {visibility:hidden}
+.gh-player:fullscreen :is(iframe,.gh-stage) {height:calc(100dvh - 48px)}
+.gh-loading {
+  position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--ink);
+  background:var(--paper) url(/wisteria/lakeside.webp) center / cover no-repeat
+}
+.gh-loading-body {width:min(420px,80%);padding-bottom:min(12svh,112px)}
+.gh-player:fullscreen .gh-loading-body,.gh-local .gh-loading-body {padding-bottom:0}
+.gh-loading-art {
+  width:clamp(88px,21svh,180px);aspect-ratio:1;margin:0 auto 14px;
+  background:url(/wisteria/gamepad.webp) center / contain no-repeat;filter:drop-shadow(0 9px 10px #74448b26)
+}
+.gh-loading-title {font:var(--section-title);color:var(--accent);letter-spacing:.08em}
+.gh-loading-title::before,.gh-loading-title::after {content:"✦";margin:0 14px;color:#bf92d0;font-size:.65em;vertical-align:middle}
+.gh-loading-track {
+  height:18px;margin:23px 0 10px;padding:3px;border-radius:20px;
+  background:#e9dff6;border:2px solid white;box-shadow:0 0 0 1px #d4bfe7,0 4px 14px #65398620,inset 0 2px 3px #69438318
+}
+.gh-loading-track>div {
+  position:relative;height:100%;border-radius:inherit;background:linear-gradient(95deg,#8c62cb,#bb8be0 60%,#ee9bc6);
+  box-shadow:inset 0 2px 1px #ffffff52
+}
+.gh-loading-track>div::after {
+  content:"✦";position:absolute;right:0;top:50%;transform:translate(50%,-50%);font:25px/1 var(--sans);
+  color:#ffcc75;-webkit-text-stroke:3px white;paint-order:stroke fill;filter:drop-shadow(0 1px 2px #8c578f66)
+}
+.gh-loading-info {
+  display:flex;justify-content:space-between;align-items:baseline;min-height:32px;
+  font-size:14px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums
+}
+.gh-loading-info strong {color:var(--accent);font-size:20px}
+@media(max-height:500px) {
+  .gh-loading-body {width:min(340px,80%);padding-bottom:110px}
+  .gh-loading-art {width:68px;margin-bottom:4px}
+  .gh-loading-title {font-size:18px}
+  .gh-loading-track {margin:12px 0 4px}
+  .gh-loading-info strong {font-size:16px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .gh-loading-art {animation:gh-float 2.6s ease-in-out infinite alternate}
+  .gh-loading-track>div {transition:width .15s ease-out}
+  @keyframes gh-float {to {transform:translateY(-8px)}}
+}
+@media(max-aspect-ratio:1/1){
+  .gh-loading {
+    background:linear-gradient(transparent,#fdfaff 32% 63%,transparent),
+      url(/wisteria/lakeside.webp) left top / auto 52% no-repeat,
+      url(/wisteria/lakeside.webp) right bottom / auto 52% no-repeat
+  }
+  .gh-loading-title {font-size:21px}
+}
 .gh-local {width:100%;max-width:none;height:100dvh;max-height:none;padding:0;margin:0;border:0}
 body:has(.gh-local[open]) {overflow:hidden}
 .gh-local .gh-player {display:flex;flex-direction:column;height:100%;min-height:0}
@@ -94,4 +145,32 @@ body:has(.gh-local[open]) {overflow:hidden}
 .gh-sheet {width:min(92vw,460px);max-height:92dvh;overflow:auto}
 .gh-sheet ol {padding-left:28px}
 .gh-sheet .gh-close {background:none;border:none;cursor:pointer;color:inherit}
+.gh-consent {position:fixed;margin:auto;color:var(--ink);overflow-wrap:anywhere}
+.gh-consent::backdrop {background:#16102fa6}
+.gh-consent .gh-actions {justify-content:flex-end}
+.gh-consent .gh-actions button:last-child {background:var(--primary);color:white}
+.gh-record {background:var(--paper);border-radius:15px;padding:12px 15px;margin:14px 0;font-size:14px}
+.gh-record>div,.gh-record dl>div {display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;color:var(--muted)}
+.gh-record>div+div {margin-top:6px}
+.gh-record b,.gh-record dd {margin:0;color:var(--ink)}
+.gh-record details {margin-top:9px;border-top:1px solid var(--line);padding-top:8px}
+.gh-record summary {cursor:pointer;color:var(--accent)}
+.gh-record dl {margin:8px 0 0;overflow-wrap:anywhere}
+.gh-unlocked {
+  position:absolute;top:16px;right:16px;max-width:min(340px,calc(100% - 32px));pointer-events:none;
+  display:flex;align-items:center;gap:12px;padding:12px 18px;border-radius:18px;
+  background:#302042f5;color:white;box-shadow:var(--panel-shadow);overflow-wrap:anywhere
+}
+.gh-unlocked svg {flex:none;color:#ffda84}
+.gh-unlocked small {display:block;color:#ffda84}
+.gh-earned {margin:4px 0 16px;color:var(--muted);font-size:14px}
+.gh-achievements {padding:0;margin:0;list-style:none}
+.gh-achievements li {display:flex;gap:12px;padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.gh-achievements li:last-child {padding-bottom:0}
+.gh-achievements li>div {flex:1;min-width:0}
+.gh-achievement-progress {display:flex;align-items:center;color:var(--accent);font-size:13px;gap:10px}
+.gh-achievement-progress progress {flex:1;min-width:0;height:10px;accent-color:var(--accent)}
+.gh-achievements svg {flex:none;color:var(--accent);background:var(--paper);padding:8px;border-radius:50%;width:40px;height:40px}
+.gh-achievements p {margin:3px 0;font-size:14px}
+.gh-achievements time {font-size:12px;color:var(--muted)}
 @media(max-width:520px){.gh-head h1{font-size:25px}.gh-head .gh-primary{padding:9px 12px}.gh-form{padding:18px}}

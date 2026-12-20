@@ -261,9 +261,6 @@ a, button { transition: color .2s, transform .2s, box-shadow .2s; }
 }
 .home-card svg { width: .8em; height: .8em; }
 .home-card small { font-size: .9375rem; color: var(--text); }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .home-card:hover { transform: translateY(-4px); box-shadow: 0 12px 28px #64488926; }
-}
 .single { width: min(90%, 860px); margin: 46px auto 24px; }
 .panel {
   padding: 24px 30px 12px;
