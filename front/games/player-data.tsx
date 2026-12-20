@@ -2,15 +2,19 @@ import { useEffect, useRef } from "react";
 import { Medal } from "lucide-react";
 import useSWR, {useSWRConfig} from "swr";
 import { defaultAvatar } from "@/components/profile";
-import { achievements, gameStats, playPulse, type PlayedGame } from "@/services/games";
+import { achievements, gameStats, playPulse, rankings, type PlayedGame } from "@/services/games";
 
 export const achievementKey = (id:string,user:string)=>["achievements",id,user];
 export const statsKey = (game:PlayedGame,user:string)=>["gameStats",game.id,game.version,user];
 
-export async function fallbackAvatar(user:string) {
+export function fallbackAvatar(user:string) {
+  return avatarData(defaultAvatar(user));
+}
+
+async function avatarData(url:string) {
   // The sandbox can display data URLs but cannot fetch main-site assets.
   try {
-    const response = await fetch(defaultAvatar(user),{credentials:"omit"});
+    const response = await fetch(url,{credentials:"omit",signal:AbortSignal.timeout(5000)});
     if (!response.ok) return null;
     const image = await response.blob();
     if (image.type!=="image/webp") return null;
@@ -21,6 +25,20 @@ export async function fallbackAvatar(user:string) {
       reader.readAsDataURL(image);
     });
   } catch { return null; }
+}
+
+// Keep public image links and account settings outside the game sandbox.
+export async function gameRankings(id:string,kind:string,avatars:boolean) {
+  const {entries,mine}=await rankings(id,kind);
+  const pictures=new Map<string,Promise<string|null>>();
+  async function player({avatar,...item}:typeof entries[number]) {
+    if (!avatars) return item;
+    if (!avatar) return {...item,avatar:null};
+    if (!pictures.has(avatar)) pictures.set(avatar,avatarData(avatar));
+    return {...item,avatar:await pictures.get(avatar)};
+  }
+  const top=await Promise.all(entries.map(player));
+  return {entries:top,mine:mine?await player(mine):null};
 }
 
 export function confirmProfile(dialog:HTMLDialogElement) {

@@ -81,6 +81,17 @@ export const importSongs = (username: string, content: string, preview: boolean,
 export function useViewer() {
   return useSWR("me", () => request("me", viewer), readOptions);
 }
+export const recordVisit = () => request("visits", z.object({recorded:z.literal(true)}), "POST");
+const visitCount = z.number().int().nonnegative();
+const analytics = z.object({
+  visits: visitCount, period_visits: visitCount, undated_visits: visitCount,
+  daily: z.array(z.object({ date: text, visits: visitCount.nullable() })).min(1),
+});
+export type VisitPeriod = "7d" | "30d" | "all";
+export function useAnalytics(username: string, period: VisitPeriod) {
+  return useSWR(["admin/analytics", username, period], () => request("admin/analytics?period="+period, analytics, "GET", undefined, username),
+    {shouldRetryOnError:false, dedupingInterval:0, refreshInterval:60_000});
+}
 export const saveProfile = (username: string, nickname: string, avatar?: string | null) =>
   request("me", viewer, "PATCH", { nickname, avatar }, username);
 export const changePassword = (username: string, current: string, next: string) =>

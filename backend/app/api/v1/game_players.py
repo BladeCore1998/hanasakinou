@@ -1,15 +1,16 @@
 """Private data shared by the releases of one community game."""
 import base64
 import json
+import secrets
 from time import time
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import Field, JsonValue, StringConstraints, field_validator
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from app.api.access import DB, User
-from app.models import Account, Game, GameAchievement, GamePlayer
+from app.models import Account, Game, GameAchievement, GameLike, GamePlayer
 from app.schemas import Payload
 from app.services.objects import avatar_key
 from app.services.uploads import read_image
@@ -50,6 +51,35 @@ def writable_player(db, user, game_id, version):
         row = GamePlayer(game_id=game.id, account_id=account_id, revision=0, stats={}, played_ms=0)
         db.add(row)
     return row
+
+
+class Like(Versioned):
+    liked: bool = Field(strict=True)
+
+
+@router.put("/{game_id}/like")
+def set_like(db: DB, user: User, game_id: str, data: Like):
+    game, account_id = lock_player(db, user, game_id, data.version)
+    previous = db.get(GameLike, (game.id, account_id))
+    if data.liked and previous is None:
+        db.add(GameLike(game_id=game.id, account_id=account_id))
+    elif not data.liked and previous is not None:
+        db.delete(previous)
+    count = db.scalar(select(func.count(GameLike.account_id)).where(GameLike.game_id == game.id))
+    db.commit()
+    return {"liked": data.liked, "like_count": count}
+
+
+@router.post("/{game_id}/plays")
+def record_play(db: DB, game_id: str, data: Versioned):
+    result = db.execute(update(Game).where(
+        Game.id == game_id, Game.author_id.is_not(None), Game.published == data.version,
+    ).values(play_count=Game.play_count + 1))
+    if result.rowcount != 1:
+        raise HTTPException(403, "请在当前已发布的游戏版本中使用此功能")
+    count = db.scalar(select(Game.play_count).where(Game.id == game_id))
+    db.commit()
+    return {"play_count": count}
 
 
 class CloudSave(Versioned):
@@ -106,6 +136,38 @@ def profile(db: DB, user: User, request: Request, game_id: str, version: str):
         # The sandbox cannot load private API URLs. Do not expose account IDs.
         avatar = "data:image/webp;base64," + base64.b64encode(image).decode("ascii")
     return dict(nickname=nickname, avatar=avatar)
+
+
+class RankingAvatar(Versioned):
+    shared: bool = Field(strict=True)
+
+
+@router.put("/{game_id}/ranking-avatar")
+def share_ranking_avatar(db: DB, user: User, game_id: str, data: RankingAvatar):
+    player = writable_player(db, user, game_id, data.version)
+    if data.shared and not user.avatar_hash:
+        raise HTTPException(409, "请先上传头像")
+    player.ranking_avatar = (player.ranking_avatar or secrets.token_hex(16)) if data.shared else None
+    db.commit()
+    return {"shared": data.shared}
+
+
+@router.get("/{game_id}/ranking-avatar/{token}")
+def ranking_avatar(db: DB, request: Request, game_id: str, token: str):
+    # Only an opaque, revocable per-game link is public. Keep account identifiers private.
+    row = db.execute(
+        select(Account.id, Account.avatar_hash, Account.avatar_data)
+        .join(GamePlayer, GamePlayer.account_id == Account.id)
+        .join(Game, Game.id == GamePlayer.game_id)
+        .where(Game.id == game_id, Game.published.is_not(None), Game.author_id.is_not(None),
+               GamePlayer.ranking_avatar == token, Account.avatar_hash.is_not(None), ~Account.disabled)
+    ).one_or_none()
+    if row is None:
+        raise HTTPException(404, "未找到榜单头像")
+    db.close()
+    image = read_image(request.app.state.objects, avatar_key(row.id, row.avatar_hash), row.avatar_data)
+    return Response(image, media_type="image/webp",
+                    headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/{game_id}/stats")

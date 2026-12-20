@@ -5,11 +5,12 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactElement } from "react";
 import useSWR, { useSWRConfig } from "swr";
-import { ArrowRight, ArrowUpRight, BookOpen, Upload, FolderOpen, ImagePlus, UserRound, X, Play, Link2 } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, Clock3, Flame, Gamepad2, Upload, FolderOpen, ImagePlus, UserRound, X, Play, Link2 } from "lucide-react";
 import { useViewer } from "@/services/api";
 import { Pagination } from "@/components/song-tools";
-import { listGames, decide, editDetails, removeVersion, type Game, type GameView, type VersionSummary } from "@/services/games";
+import { listGames, decide, editDetails, removeVersion, type Game, type GameSort, type GameView, type VersionSummary } from "@/services/games";
 import { Player } from "./player";
+import { GameLike } from "./like";
 import { upload } from "./upload";
 import { LocalPreview, preparePreview, type Preview } from "./local-preview";
 
@@ -200,8 +201,8 @@ function Share({id}:{id:string}) {
   }}><Link2/>{copied?"已复制":"复制链接"}</button>;
 }
 
-function Card({item,view,moderation,update,act,busy}:{
-  item:Game;view:GameView;moderation:boolean;update:(mode:Editor["mode"])=>void;
+function Card({item,view,user,moderation,update,act,busy}:{
+  item:Game;view:GameView;user?:string;moderation:boolean;update:(mode:Editor["mode"])=>void;
   act:(action:string,target?:VersionSummary)=>void;busy:boolean;
 }) {
   const path=moderation?"/admin/games":"/games";
@@ -223,6 +224,10 @@ function Card({item,view,moderation,update,act,busy}:{
       {item.reason && <p>退回原因　{item.reason}</p>}
       {requested && <small className="gh-request">申请下架 · {item.hide_request || "未填写原因"}</small>}
       {uploading && !expired && <small>可续传至 {new Date((item.created+86400)*1000).toLocaleString("zh-CN")}</small>}
+      {item.live && (view==="all" || view==="mine") && <div className="gh-activity">
+        <span><Gamepad2 size={18} aria-hidden/>{item.play_count.toLocaleString("zh-CN")} 次游玩</span>
+        <GameLike game={item} user={user}/>
+      </div>}
       <div className="gh-actions">
         {!uploading && <Link className={moderation?"solid":"gh-primary"} href={path+(item.live?"?game="+item.id:"?preview="+item.version)}><Play size={16} fill="currentColor"/>{item.live?"开始游戏":"预览"}<ArrowRight/></Link>}
         {item.live && <Share id={item.id}/>}
@@ -277,6 +282,7 @@ export function Hall({reviewPanel: ReviewPanel}:{reviewPanel?:ComponentType<{rev
   const user=viewer?.username ?? undefined;
   const [tab,setTab]=useState<GameView>(moderation || params.has("review")?"review":"all");
   const [page,setPage]=useState(1);
+  const [sort,setSort]=useState<GameSort>("latest");
   const hall=useRef<HTMLElement>(null);
   const [editing,setEditing]=useState<Editor>();
   const [notice,setNotice]=useState("");
@@ -286,7 +292,7 @@ export function Hall({reviewPanel: ReviewPanel}:{reviewPanel?:ComponentType<{rev
   const refresh=()=>invalidate(key=>Array.isArray(key) && key[0]==="games",undefined,{revalidate:true});
   const restricted=moderation && (viewerError || !viewer?.admin || !user);
   // 切换分类后刷新可能返回与缓存相同的列表，也要订阅请求结束状态。
-  const {data,error,mutate,isValidating}=useSWR(version || restricted?null:["games",view,user,page],()=>listGames(view,page,user),
+  const {data,error,mutate,isValidating}=useSWR(version || restricted?null:["games",view,user,page,sort],()=>listGames(view,page,user,sort),
     {dedupingInterval:0});
   if (version && !restricted) {
     const player=<Player key={mode+version} version={version} mode={mode} moderation={moderation}/>;
@@ -308,7 +314,7 @@ export function Hall({reviewPanel: ReviewPanel}:{reviewPanel?:ComponentType<{rev
     const reason=prompts[action]?window.prompt(prompts[action]+"（最多 200 字）"):"";
     if (target && !window.confirm("确认上线《"+target.title+"》V"+target.version_number+"？"+
       (item.live?"当前上线的 V"+item.version_number+" 将被替换。":""))) return;
-    if (action==="delete" && !window.confirm("确认永久删除《"+item.title+"》V"+item.version_number+"？删除后无法恢复。若这是最后一个版本，排行榜和所有玩家在本作的云存档、统计、游玩时长和成就也会清空。")) return;
+    if (action==="delete" && !window.confirm("确认永久删除《"+item.title+"》V"+item.version_number+"？删除后无法恢复。若这是最后一个版本，点赞、游玩次数、排行榜和所有玩家在本作的云存档、统计、游玩时长和成就也会清空。")) return;
     if (reason===null || (confirm[action] && !window.confirm("确认"+confirm[action]+"《"+item.title+"》？"))) return;
     if (reason.length>200) {setNotice("原因不能超过 200 字");return;}
     setBusy(true);
@@ -339,6 +345,15 @@ export function Hall({reviewPanel: ReviewPanel}:{reviewPanel?:ComponentType<{rev
         <button aria-pressed={view==="review"} onClick={()=>switchTo("review")}>投稿审核</button>
         <button aria-pressed={view==="manage"} onClick={()=>switchTo("manage")}>上架管理</button>
       </>}
+      {!moderation && !editing && view==="all" && <div className="gh-sort" role="group" aria-label="游戏排序">
+        <button aria-pressed={sort==="latest"} onClick={()=>{setSort("latest");setPage(1);}}>
+          <Clock3 aria-hidden/>最新
+        </button>
+        <button aria-pressed={sort==="popular"} title="按游玩次数排序，次数相同按点赞数排序"
+          onClick={()=>{setSort("popular");setPage(1);}}>
+          <Flame aria-hidden/>最热门
+        </button>
+      </div>}
     </nav>
     {view==="manage" && <p className={moderation?"hint":undefined}>每款游戏只显示一次。下架后显示最近创建的已通过版本，展开历史版本可预览或切换。</p>}
     {!editing && view==="mine" && <p>每款游戏除当前上架版外，只保留最近创建的 3 个历史版本。已通过和已退回的版本合并计算，超出的旧版本会自动删除。</p>}
@@ -350,7 +365,7 @@ export function Hall({reviewPanel: ReviewPanel}:{reviewPanel?:ComponentType<{rev
       !data ? <p>加载中…</p> : !data.total ? <p className={moderation?"empty":undefined}>{{
         review:"暂无待审核的投稿",manage:"暂无已通过的投稿",mine:"还没有投稿，上传你的第一款游戏吧。",all:"暂无已发布的游戏"
       }[view]}</p> : <>
-        <div className="gh-grid">{data.items.map(item=><Card key={item.version} item={item} view={view} moderation={moderation} busy={busy}
+        <div className="gh-grid">{data.items.map(item=><Card key={item.version} item={item} view={view} user={user} moderation={moderation} busy={busy}
           update={mode=>{setNotice("");setEditing({mode,previous:item});}} act={(a,target)=>void act(item,a,target)}/>)}</div>
         <Pagination page={data.page} total={data.total} size={data.size} unit={view==="all" || view==="manage"?"款":"个"} change={next=>{
           setPage(next);

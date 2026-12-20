@@ -3,6 +3,29 @@ import { site } from "../lib/content";
 
 const liveUrl = "https://live.bilibili.com/21345204";
 
+test("全站访问量按前台页面记录，排序和后台不计入", async ({ page }) => {
+  let visits = 0;
+  await page.route("**/api/v1/visits", route => {
+    expect(route.request().method()).toBe("POST");
+    visits++;
+    return route.fulfill({json:{recorded:true}});
+  });
+  await page.goto("/");
+  const footer = page.locator("footer");
+  await expect.poll(() => visits).toBe(1);
+  await expect(footer).not.toContainText("访问");
+  await page.getByRole("main").getByRole("link", { name: /小游戏/ }).click();
+  await expect.poll(() => visits).toBe(2);
+  await page.getByRole("button", {name:"最热门"}).click();
+  await page.getByRole("button", {name:"最新"}).click();
+  await page.reload();
+  await expect.poll(() => visits).toBe(3);
+  await expect(footer).not.toContainText("访问");
+  await page.goto("/admin");
+  await expect(page.getByRole("link", { name: "返回首页" })).toBeVisible();
+  expect(visits).toBe(3);
+});
+
 for (const [width, height] of [[1440, 950], [390, 844], [768, 1024]]) {
   test("首页布局 " + width, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });

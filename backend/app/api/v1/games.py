@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 
 from app.api.access import DB, User, Admin
 from app.api.v1 import game_players
-from app.models import Game, GameVersion as Version, GameScore, Account
+from app.models import Game, GameVersion as Version, GameLike, GamePlayer, GameScore, Account
 from app.services import accounts, game_files as files, mail
 from app.services.images import thumbnail
 from app.services.objects import StorageError, cover_key
@@ -35,23 +35,37 @@ def new_version(game, state, manifest):
                    state=state, created=int(time()), files=manifest)
 
 
-def describe(game, version, nickname):
+def describe(game, version, nickname, like_count, liked):
     cover = (f"/api/v1/games/versions/{version.id}/cover/{version.cover_hash}"
              if version.cover_hash else None)
     return dict(id=game.id, version=version.id, version_number=version.version_number,
                 title=version.title, description=version.description,
                 author_nickname=nickname, cover_url=cover,
+                play_count=game.play_count, like_count=like_count, liked=liked,
                 live=game.published == version.id, state=version.state, created=version.created,
                 reason=version.reason, verified=False)
 
 
-def details(db, game, version):
-    nickname = db.scalar(select(Account.nickname).where(Account.id == game.author_id))
-    return describe(game, version, nickname)
+LIKE_COUNT = (select(func.count(GameLike.account_id)).where(GameLike.game_id == Game.id)
+              .scalar_subquery().label("like_count"))
 
 
-def listing(on):
-    return (select(Game, Version, Account.nickname).join(Version, on)
+def liked_by(viewer):
+    if not viewer:
+        return False
+    return select(GameLike.game_id).where(
+        GameLike.game_id == Game.id, GameLike.account_id == viewer.id
+    ).exists()
+
+
+def details(db, game, version, viewer):
+    stats = (select(Account.nickname, LIKE_COUNT, liked_by(viewer))
+             .join(Game, Game.author_id == Account.id).where(Game.id == game.id))
+    return describe(game, version, *db.execute(stats).one())
+
+
+def listing(on, viewer):
+    return (select(Game, Version, Account.nickname, LIKE_COUNT, liked_by(viewer)).join(Version, on)
             .join(Account, Game.author_id == Account.id).where(Version.state != files.PURGING))
 
 
@@ -76,7 +90,7 @@ Page = Annotated[int | None, Query(ge=1, le=1_000_000)]
 PAGE_SIZE = 9
 
 
-def game_list(db, statement, page, *, public=False, manage=False):
+def game_list(db, statement, page, *, public=False, manage=False, popular=False):
     if page is not None:
         total = db.scalar(select(func.count()).select_from(statement.with_only_columns(Version.id).subquery()))
         page = min(page, max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE))
@@ -84,10 +98,12 @@ def game_list(db, statement, page, *, public=False, manage=False):
     if not public:
         requested = (Game.published == Version.id) & Game.hide_request.is_not(None)
         statement = statement.order_by(requested.desc(), (Version.state == "pending").desc())
+    elif popular:
+        statement = statement.order_by(Game.play_count.desc(), LIKE_COUNT.desc())
     rows = db.execute(statement.order_by(Version.created.desc(), Version.id.desc()))
     items = []
-    for game, version, name in rows:
-        item = describe(game, version, name)
+    for game, version, name, like_count, liked in rows:
+        item = describe(game, version, name, like_count, liked)
         if not public:
             item.update(expired=version.state == "uploading" and version.created < int(time()) - 86400,
                         hide_request=game.hide_request if game.published == version.id else None)
@@ -112,15 +128,16 @@ def game_list(db, statement, page, *, public=False, manage=False):
 
 
 @router.get("")
-def catalog(db: DB, page: Page = None):
-    return game_list(db, listing(Game.published == Version.id), page, public=True)
+def catalog(request: Request, db: DB, page: Page = None, sort: Literal["latest", "popular"] = "latest"):
+    statement = listing(Game.published == Version.id, accounts.current(db, request))
+    return game_list(db, statement, page, public=True, popular=sort == "popular")
 
 
 @router.get("/versions")
 def versions(db: DB, user: User, review: bool = False, manage: bool = False, page: Page = None):
     if (review or manage) and not user.admin:
         raise HTTPException(403, "需要管理员权限")
-    statement = listing(Game.id == Version.game_id)
+    statement = listing(Game.id == Version.game_id, user)
     if review:
         statement = statement.where(Version.state == "pending")
     elif manage:
@@ -188,8 +205,9 @@ def create_version(request: Request, db: DB, user: User, data: files.Submission)
     version = new_version(game, "uploading", [f.model_dump() for f in data.files])
     apply_details(request.app.state.objects, version, data, previous)
     db.add(version)
+    result = details(db, game, version, user)
     db.commit()
-    return describe(game, version, user.nickname)
+    return result
 
 
 @router.post("/versions/{version_id}/details")
@@ -210,13 +228,14 @@ def edit_details(request: Request, db: DB, user: User, version_id: str, data: fi
         db.add(version)
     else:
         raise HTTPException(409, "当前版本不可编辑，请刷新版本状态")
+    result = details(db, game, version, user)
     db.commit()
     if objects and version is source and old_cover and old_cover != version.cover_hash:
         # 同一草稿可能在第一次提交后立即换回旧图。
         current = db.get(Version, version_id, with_for_update=True, populate_existing=True)
         if current and current.cover_hash != old_cover:
             objects.discard(cover_key(version_id, old_cover))
-    return describe(game, version, user.nickname)
+    return result
 
 
 @router.get("/versions/{version_id}/progress")
@@ -286,8 +305,9 @@ def author(request: Request, db: DB, user: User, version_id: str,
         game.hide_request = None
     else:
         raise HTTPException(409, "请刷新版本状态")
+    result = details(db, game, version, user)
     db.commit()
-    return describe(game, version, user.nickname)
+    return result
 
 
 class Review(Reason):
@@ -321,7 +341,7 @@ def review(request: Request, tasks: BackgroundTasks, db: DB, admin: Admin, versi
         raise HTTPException(409, "请刷新版本状态")
     version.preview_key = None
     author = db.get(Account, game.author_id) if game.author_id is not None else None
-    result = describe(game, version, author.nickname if author else None)
+    result = details(db, game, version, admin)
     files.trim_history(db, game)
     db.commit()
     tasks.add_task(files.reclaim, db.get_bind(), Path(request.app.state.settings.game_storage),
@@ -352,7 +372,8 @@ def game_cover(request: Request, db: DB, version_id: str, digest: str):
 
 @router.get("/{game_id}/launch")
 def launch_game(request: Request, db: DB, game_id: str):
-    row = db.execute(listing(Game.published == Version.id).where(Game.id == game_id)).first()
+    statement = listing(Game.published == Version.id, accounts.current(db, request))
+    row = db.execute(statement.where(Game.id == game_id)).first()
     if not row:
         raise HTTPException(404, "作品未上线或已下架")
     return {"url": f"{play_base(request)}/{row[1].id}/live/index.html", "game": describe(*row)}
@@ -373,7 +394,7 @@ def launch(request: Request, db: DB, version_id: str, latest: bool = False):
             db.commit()
         token = version.preview_key
     return {"url": f"{play_base(request)}/{version.id}/{token}/index.html",
-            "game": details(db, game, version)}
+            "game": details(db, game, version, accounts.current(db, request))}
 
 
 def play_base(request):
@@ -453,6 +474,14 @@ def submit_score(db: DB, user: User, game_id: str, data: Score):
     return {"best": best.value}
 
 
+def default_avatar(username):
+    # Match defaultAvatar() in front/components/profile.tsx without returning the login name.
+    index = 0
+    for char in username:
+        index = (index * 31 + ord(char)) % 4
+    return "/xiaohuanong/" + ("hello", "wink", "music", "cheer")[index] + ".webp"
+
+
 @router.get("/{game_id}/rankings")
 def rankings(db: DB, request: Request, game_id: str, kind: Kind = "score"):
     game = db.get(Game, game_id)
@@ -461,16 +490,27 @@ def rankings(db: DB, request: Request, game_id: str, kind: Kind = "score"):
     player = accounts.current(db, request)
     score = GameScore
     order = score.value.desc() if kind == "score" else score.value
-    rows = db.scalars(select(score).where(score.game_id == game.id, score.kind == kind)
-                      .order_by(order, score.updated, score.account_id).limit(50))
+    query = (select(score, Account.username, GamePlayer.ranking_avatar)
+             .join(Account, Account.id == score.account_id)
+             .outerjoin(GamePlayer, (GamePlayer.account_id == score.account_id)
+                        & (GamePlayer.game_id == score.game_id) & ~Account.disabled)
+             .where(score.game_id == game.id, score.kind == kind))
+    rows = db.execute(query.order_by(order, score.updated, score.account_id).limit(50))
+
+    def entry(row, rank):
+        avatar = (f"/api/v1/games/{game.id}/ranking-avatar/{row.ranking_avatar}"
+                  if row.ranking_avatar else default_avatar(row.username))
+        return dict(rank=rank, name=row.GameScore.name, value=row.GameScore.value, avatar=avatar)
+
     entries, mine = [], None
     for rank, row in enumerate(rows, 1):
-        entry = dict(rank=rank, name=row.name, value=row.value)
-        entries.append(entry)
-        if player and row.account_id == player.id:
-            mine = entry
+        entries.append(entry(row, rank))
+        if player and row.GameScore.account_id == player.id:
+            mine = entries[-1]
     if player and not mine:
-        record = db.get(score, (game.id, kind, player.id))
+        record = db.execute(query.where(score.account_id == player.id)).one_or_none()
         if record:
-            mine = dict(rank=None, name=record.name, value=record.value)
-    return {"entries": entries, "mine": mine}
+            mine = entry(record, None)
+    shared = player and db.scalar(select(GamePlayer.ranking_avatar).where(
+        GamePlayer.game_id == game.id, GamePlayer.account_id == player.id))
+    return {"entries": entries, "mine": mine, "avatarShared": bool(shared)}

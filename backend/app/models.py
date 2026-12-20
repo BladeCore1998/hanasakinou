@@ -106,6 +106,25 @@ class Game(Base):
     published: Mapped[str | None] = mapped_column(String(32), unique=True)
     hide_request: Mapped[str | None] = mapped_column(String(200))
     last_version_number: Mapped[int] = mapped_column(server_default="0")
+    play_count: Mapped[int] = mapped_column(BigInteger, server_default="0")
+
+
+class GameLike(Base):
+    __tablename__ = "game_likes"
+    game_id: Mapped[str] = mapped_column(ForeignKey("games.id", ondelete="CASCADE"), primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True)
+
+
+class SiteStats(Base):
+    __tablename__ = "site_stats"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    visits: Mapped[int] = mapped_column(BigInteger, server_default="0")
+
+
+class DailyVisits(Base):
+    __tablename__ = "daily_visits"
+    day: Mapped[date] = mapped_column(primary_key=True)
+    visits: Mapped[int] = mapped_column(BigInteger, server_default="0")
 
 
 class GameNotice(Base):
@@ -171,3 +190,4 @@ class GamePlayer(Base):
     played_ms: Mapped[int] = mapped_column(BigInteger, default=0)
     play_session: Mapped[str | None] = mapped_column(String(32))
     heartbeat_at: Mapped[int | None] = mapped_column(BigInteger)
+    ranking_avatar: Mapped[str | None] = mapped_column(String(32), unique=True)

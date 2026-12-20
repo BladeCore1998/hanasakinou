@@ -33,6 +33,25 @@
 .gh .pager button {padding:0 5px}
 .gh .pager button:disabled {cursor:default}
 .gh :is(button,a) svg,.gh-toolbar svg {width:17px;height:17px}
+.gh-sort {
+  margin-left:auto;display:flex;gap:2px;padding:3px;border-radius:24px;
+  border:1px solid #e0d2ef;background:#ffffffb8
+}
+.gh .gh-sort button {padding:6px 13px;border:0;background:transparent;white-space:nowrap}
+.gh .gh-sort button:hover {background:var(--tint)}
+.gh .gh-sort button[aria-pressed=true] {color:white;background:var(--primary);box-shadow:var(--button-shadow)}
+@media(max-width:540px){
+  .gh-sort {grid-column:1/-1}
+  .gh nav:has(>button:nth-child(2)) .gh-sort {width:100%}
+  .gh-sort button {flex:1}
+}
+.gh-activity,.gh-activity>span {
+  display:flex;align-items:center;gap:7px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums
+}
+.gh-activity {justify-content:space-between;flex-wrap:wrap;padding:10px 0 4px;border-top:1px solid var(--line)}
+.gh .gh-like {min-width:64px;padding:6px 13px;background:var(--paper);border:1px solid var(--line)}
+.gh .gh-like:is(:hover,[aria-pressed=true]) {background:#fff0f6;color:#b02b61;border-color:#f2bfd5}
+.gh-activity .gh-like-error {width:100%;color:#a7304a}
 .gh-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:22px;margin-top:24px}
 .gh-card,.gh-form,.gh-sheet {background:#fff;border:1px solid var(--line);border-radius:24px;overflow:hidden;box-shadow:var(--panel-shadow)}
 .gh-card {display:flex;flex-direction:column}
@@ -78,6 +97,18 @@
 .gh-toolbar {height:48px;padding:0 12px;gap:6px}
 .gh-toolbar :is(a,button) {color:white;background:#ffffff15;border:0;white-space:nowrap;padding:7px 10px}
 .gh-toolbar strong {flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
+.gh-toolbar .gh-plays {margin-inline:8px;color:#e7dcf4}
+.gh-toolbar .gh-like[aria-pressed=true] {background:#ffffff25;color:#ffb1cd}
+.gh-toolbar .gh-like-error {position:absolute;z-index:1;top:48px;right:0;padding:8px 12px;background:#842649}
+@media(max-width:620px){
+  .gh-toolbar .gh-plays {display:none}
+  .gh-toolbar {gap:4px;padding-inline:6px}
+  .gh-toolbar :is(a,button) {padding-inline:7px;gap:4px}
+  .gh-toolbar .gh-like span {max-width:4ch;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:360px){
+  .gh-toolbar .gh-like span {display:none}
+}
 .gh-player iframe {display:block;border:0;width:100%;height:100svh;background:white}
 .gh-stage {position:relative}
 .gh-stage:has(.gh-loading) {height:100svh}
@@ -144,6 +175,14 @@ body:has(.gh-local[open]) {overflow:hidden}
 .gh-overlay {position:fixed;inset:0;background:#16102fa6;display:grid;place-items:center;z-index:50;color:var(--ink)}
 .gh-sheet {width:min(92vw,460px);max-height:92dvh;overflow:auto}
 .gh-sheet ol {padding-left:28px}
+.gh-sheet .gh-ranking {padding:0;list-style:none}
+.gh-ranking li,.gh-rank-me,.gh-rank-sharing {display:flex;align-items:center;gap:10px;padding:9px 0}
+.gh-rank-sharing {font-size:14px;cursor:pointer}
+.gh-rank-me {padding-inline:12px;background:#f5efff;border-radius:16px;font-weight:700}
+.gh-ranking li {border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.gh-ranking span {width:22px;text-align:center;color:#866c96}
+.gh-ranking b {overflow-wrap:anywhere;flex:1}
+.gh-rank-photo {border-radius:50%;object-fit:cover;flex:none;background:#f2eafa}
 .gh-sheet .gh-close {background:none;border:none;cursor:pointer;color:inherit}
 .gh-consent {position:fixed;margin:auto;color:var(--ink);overflow-wrap:anywhere}
 .gh-consent::backdrop {background:#16102fa6}

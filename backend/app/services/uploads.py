@@ -2,9 +2,10 @@
 import hashlib
 
 from fastapi import BackgroundTasks
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app.models import Account, Song
+from app.models import Account, GamePlayer, Song
 from app.services.objects import ObjectStore, StorageError, avatar_key, song_cover_key
 
 
@@ -44,6 +45,10 @@ class Uploads:
             key = song_cover_key
         else:
             previous = owner.avatar_hash
+            if previous and previous != digest:
+                # Permission covered the previous image only, including for admin resets.
+                self.db.execute(update(GamePlayer).where(GamePlayer.account_id == owner.id)
+                                .values(ranking_avatar=None))
             owner.avatar_hash, owner.avatar_data = digest, local
             key = avatar_key
         if self.objects is None:

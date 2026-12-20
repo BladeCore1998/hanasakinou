@@ -34,7 +34,7 @@
     setAchievementProgress: (id, progress, title, description = "") =>
       call("setAchievementProgress", {id, progress, title, description}),
     unlockAchievement: (id, title, description = "") => call("unlockAchievement", {id, title, description}),
-    rankings: (kind = "score") => call("rankings", {kind}),
+    rankings: (kind = "score", options) => call("rankings", {kind, avatars: options?.avatars === true}),
     submitScore: (value, kind = "score", nickname) => call("score", {value, kind, nickname}),
   });
 })();

@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type PointerEvent, type ReactNode } from "react";
 import { useSWRConfig } from "swr";
-import { FileSpreadsheet, Gamepad2, GripVertical, Music2, Pin, Plus, UsersRound } from "lucide-react";
+import { ChartColumn, FileSpreadsheet, Gamepad2, GripVertical, Music2, Pin, Plus, UsersRound } from "lucide-react";
 import { changeSong, deleteSong, moveSong, useManagedSongs, useViewer, type Song } from "@/services/api";
 import { matches, pageSize, pageOf, Pagination, SongCover, SongSearch } from "@/components/song-tools";
 import { Retry } from "@/components/account";
@@ -12,6 +12,7 @@ import { Retry } from "@/components/account";
 const Publisher = dynamic(() => import("./publisher"), { ssr: false });
 const Transfer = dynamic(() => import("./transfer"), { ssr: false });
 const Users = dynamic(() => import("./users").then(module => module.Users), { ssr: false });
+const Analytics = dynamic(() => import("./analytics"), { ssr: false });
 
 const filters = ["全部", "已发布", "草稿", "置顶"] as const;
 type Filter = typeof filters[number];
@@ -170,13 +171,16 @@ export function Editor({ review }: { review?: ReactNode }) {
   const params = useSearchParams();
   const { data, error } = useViewer();
   const users = !review && params.get("tab") === "users";
+  const analytics = !review && params.get("tab") === "analytics";
   if (error || !data?.admin || !data.username) return null;
   return <div className="manager" key={data.username}>
     <div className="manager-tabs">
-      <button aria-pressed={!users && !review} onClick={()=>router.push("/admin")}><Music2 size={17}/>歌单管理</button>
+      <button aria-pressed={!users && !review && !analytics} onClick={()=>router.push("/admin")}><Music2 size={17}/>歌单管理</button>
       <button aria-pressed={users} onClick={()=>router.push("/admin?tab=users")}><UsersRound size={17}/>用户管理</button>
       <button aria-pressed={!!review} onClick={()=>router.push("/admin/games")}><Gamepad2 size={17}/>游戏审核</button>
+      <button aria-pressed={analytics} onClick={()=>router.push("/admin?tab=analytics")}><ChartColumn size={17}/>数据分析</button>
     </div>
-    {review ?? (users ? <Users username={data.username}/> : <SongManager username={data.username}/>)}
+    {review ?? (users ? <Users username={data.username}/> :
+      analytics ? <Analytics username={data.username}/> : <SongManager username={data.username}/>)}
   </div>;
 }

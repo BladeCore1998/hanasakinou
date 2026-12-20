@@ -57,7 +57,7 @@ test("小游戏分页、切换分类和删除末页最后一条投稿",async({pa
       mine.pop();
       return route.fulfill({json:{deleted:true}});
     }
-    const items=url.pathname.endsWith("/versions")?mine:games;
+    const items=url.pathname.endsWith("/versions")?mine:url.searchParams.get("sort")==="popular"?[...games].reverse():games;
     const current=Math.min(Number(url.searchParams.get("page")),Math.ceil(items.length/9));
     return route.fulfill({json:{total:items.length,size:9,page:current,items:items.slice((current-1)*9,current*9)}});
   });
@@ -68,6 +68,12 @@ test("小游戏分页、切换分类和删除末页最后一条投稿",async({pa
   await expect(page.getByRole("article")).toContainText("游戏9");
   await expect(button("下一页")).toBeDisabled();
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBe(375);
+  await expect(button("最新")).toHaveAttribute("aria-pressed","true");
+  await button("最热门").click();
+  await expect(button("第 1 页")).toHaveAttribute("aria-current","page");
+  await expect(page.getByRole("article").first()).toContainText("游戏9");
+  await button("最新").click();
+  await expect(page.getByRole("article").first()).toContainText("游戏0");
   await button("我的投稿").click();
   await expect(button("第 1 页")).toHaveAttribute("aria-current","page");
   await button("第 2 页").click();
@@ -140,6 +146,10 @@ test("HTML 草稿、预览、审核、SDK 记分和成就、ZIP 更新与下架"
     async function play(){
       try{await HanaGame.submitScore(86,"score","花灯");
       const board=await HanaGame.rankings();
+      const photos=await HanaGame.rankings("score",{avatars:true});
+      if ("avatar" in board.mine || "avatarShared" in photos) throw Error("榜单字段错误");
+      if (!photos.mine.avatar.startsWith("data:image/webp;base64,") || photos.entries[0].avatar!==photos.mine.avatar)
+        throw Error("未收到可在沙箱显示的头像");
       document.querySelector("p").textContent=board.mine.name+board.mine.value}
       catch(e){document.querySelector("p").textContent=e.message}
     }</script>`;
@@ -179,7 +189,19 @@ test("HTML 草稿、预览、审核、SDK 记分和成就、ZIP 更新与下架"
   await card.getByText("通过并发布").click();
   await expect(card).toHaveCount(0);
   await button("全部游戏").click();
+  await expect(card).toContainText("0 次游玩");
+  expect(writes.filter(url=>url.endsWith("/plays"))).toHaveLength(0);
+  await card.getByRole("button",{name:"点赞，已有 0 个赞"}).click();
+  await expect(card.getByRole("button",{name:"取消点赞，已有 1 个赞"})).toHaveAttribute("aria-pressed","true");
+  await page.route("**/play/**/live/index.html",route=>route.abort(),{times:1});
   await card.getByText("开始游戏").click();
+  await expect(page.locator(".gh-stage").getByRole("alert")).toContainText("游戏加载失败");
+  expect(writes.filter(url=>url.endsWith("/plays"))).toHaveLength(0);
+  await button("重新加载游戏").click();
+  await expect(game.locator("body")).toHaveAttribute("data-visits","1");
+  await expect(page.locator(".gh-plays")).toHaveText("1 次游玩");
+  await button("取消点赞，已有 1 个赞").click();
+  await expect(button("点赞，已有 0 个赞")).toBeEnabled();
   await expect(game.locator("body")).toHaveAttribute("data-visits","1");
   await button("我的成就").click();
   await expect(page.getByRole("dialog")).toContainText("还没有解锁成就");
@@ -189,6 +211,7 @@ test("HTML 草稿、预览、审核、SDK 记分和成就、ZIP 更新与下架"
   await expect(page.getByRole("status")).toContainText("初次点灯");
   await button("重新加载游戏").click();
   await expect(game.locator("body")).toHaveAttribute("data-visits","2");
+  await expect(page.locator(".gh-plays")).toHaveText("2 次游玩");
   await expect(game.locator("body")).toHaveAttribute("data-earned","1");
   await game.getByRole("button",{name:"点灯"}).click();
   await expect(game.locator("output")).toHaveText("已有1项：初次点灯");
@@ -205,15 +228,19 @@ test("HTML 草稿、预览、审核、SDK 记分和成就、ZIP 更新与下架"
   await visitor.goto(page.url());
   const second=visitor.frameLocator(".gh-player iframe");
   await expect(second.locator("body")).toHaveAttribute("data-earned","0");
+  await expect(visitor.locator(".gh-plays")).toHaveText("3 次游玩");
   await second.getByRole("button",{name:"点灯"}).click();
   await expect(second.locator("output")).toContainText("请登录");
-  await visitor.getByRole("button",{name:"登录",exact:true}).click();
+  await visitor.getByRole("button",{name:"登录后点赞，已有 0 个赞"}).click();
   const login=visitor.getByRole("dialog");
   await login.locator("#identity").fill("editor");
   await login.locator("#password").fill(process.env.E2E_PASSWORD!);
   await login.getByRole("button",{name:"登录",exact:true}).click();
   await expect(second.locator("body")).toHaveAttribute("data-earned","1");
   await expect(second.locator("body")).toHaveAttribute("data-visits","1");
+  await expect(visitor.locator(".gh-plays")).toHaveText("3 次游玩");
+  await visitor.getByRole("button",{name:"点赞，已有 0 个赞"}).click();
+  await expect(visitor.getByRole("button",{name:"取消点赞，已有 1 个赞"})).toBeEnabled();
   await visitor.getByRole("button",{name:"我的成就"}).click();
   await expect(visitor.getByRole("listitem")).toContainText("初次点灯");
   await expect.poll(()=>visitor.evaluate(()=>document.documentElement.scrollWidth)).toBe(375);
@@ -223,8 +250,12 @@ test("HTML 草稿、预览、审核、SDK 记分和成就、ZIP 更新与下架"
   await expect(game.getByText("花灯86")).toBeVisible();
   await button("社区排行榜").click();
   await expect(page.getByText("我的最佳", {exact:false})).toContainText("86");
+  await expect(page.getByRole("dialog").locator("ol img")).toHaveAttribute("src",/\/xiaohuanong\//);
   await button("关闭").click();
   await page.getByText("大厅",{exact:true}).click();
+  await expect(card).toContainText("3 次游玩");
+  await expect(card.getByRole("button",{name:"取消点赞，已有 1 个赞"})).toBeEnabled();
+  await page.screenshot({path:info.outputPath("game-activity.png"),fullPage:true});
   await button("我的投稿").click();
   await card.getByRole("button",{name:"上传新版",exact:true}).click();
   const zip=new ZipWriter(new Uint8ArrayWriter(),{useWebWorkers:false});

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { z } from "zod";
@@ -9,20 +10,24 @@ import { Account } from "@/components/account";
 import { useViewer } from "@/services/api";
 import {
   achievementInput, achievements, addStat, gameProfile, gameStats, loadCloud, loadGame, playPulse,
-  progressInput, rankings, saveCloud, statInput, submitScore, unlockAchievement, type Game,
+  progressInput, rankings, recordPlay, saveCloud, shareRankingAvatar, statInput, submitScore, unlockAchievement, type Game,
 } from "@/services/games";
+import { GameLike } from "./like";
 import { GameLoading, useGameLoading } from "./loading";
-import { achievementKey, confirmProfile, fallbackAvatar, MyAchievements, statsKey, usePlayTime } from "./player-data";
+import { achievementKey, confirmProfile, fallbackAvatar, gameRankings, MyAchievements, statsKey, usePlayTime } from "./player-data";
 
 const score = z.object({
   value:z.number().int().positive(), kind:z.enum(["score","speed"]), nickname:z.string().max(12).optional()
 });
-export function Frame({game,url,user,unavailable,login,paused=false}:{
-  game:Pick<Game,"title"|"live"|"id"|"version">;url:string;user?:string|null;unavailable:boolean;login:()=>void;paused?:boolean
+export function Frame({game,url,user,unavailable,login,paused=false,onReady}:{
+  game:Pick<Game,"title"|"live"|"id"|"version">;url:string;user?:string|null;unavailable:boolean;login:()=>void;paused?:boolean;onReady?:()=>void
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const previewSave = useRef<string|null>(null);
   const loading = useGameLoading(frame);
+  useEffect(()=>{
+    if (loading === null && game.live) onReady?.();
+  },[loading,game.live,onReady]);
   const origin = new URL(url).origin;
   const cloud = useRef({revision:0,busy:false});
   const consent = useRef<HTMLDialogElement>(null);
@@ -59,7 +64,7 @@ export function Frame({game,url,user,unavailable,login,paused=false}:{
       }
       if (method==="rankings") {
         if (!game.live) return {entries:[],mine:null};
-        return rankings(game.id,payload.kind==="speed"?"speed":"score");
+        return gameRankings(game.id,payload.kind==="speed"?"speed":"score",payload.avatars===true);
       }
       if (method==="getProfile") {
         if (!user || !game.live || !consent.current) return null;
@@ -165,18 +170,43 @@ export function Frame({game,url,user,unavailable,login,paused=false}:{
   </div>;
 }
 
-function CommunityRanks({game}:{game:Game}) {
+function RankPhoto({src}:{src?:string}) {
+  const [failed,setFailed]=useState("");
+  return <Image alt="" className="gh-rank-photo" width={36} height={36} unoptimized
+    src={src && src!==failed ? src : "/xiaohuanong/hello.webp"} onError={()=>setFailed(src??"")}/>;
+}
+
+function CommunityRanks({game,user,uploaded}:{game:Game;user?:string|null;uploaded:boolean}) {
   const [kind,setKind] = useState("score");
-  const {data,error} = useSWR(["board",game.id,kind],()=>rankings(game.id,kind),{dedupingInterval:0});
+  const [pending,setPending]=useState<boolean|null>(null);
+  const [notice,setNotice]=useState("");
+  const {data,error,mutate} = useSWR(["board",game.id,kind,user],()=>rankings(game.id,kind),{dedupingInterval:0});
+  async function share(checked:boolean) {
+    if (!user || pending!==null) return;
+    setPending(checked);
+    setNotice("");
+    try {
+      await shareRankingAvatar(game,user,checked);
+      await mutate();
+    } catch {setNotice("头像设置暂未更新，请重试。");}
+    finally {setPending(null);}
+  }
   return <>
     <h2>社区排行榜</h2>
     <p>由游戏自行报分，未经官方验分。</p>
     <div className="gh-actions">{["score","speed"].map(k=>
-      <button key={k} aria-pressed={k===kind} onClick={()=>setKind(k)}>{k==="score"?"最高分":"最短用时 · 毫秒"}</button>)}</div>
+      <button key={k} disabled={pending!==null} aria-pressed={k===kind} onClick={()=>setKind(k)}>{k==="score"?"最高分":"最短用时 · 毫秒"}</button>)}</div>
     {error ? "榜单暂不可用" : !data ? "读取中…" : <>
-      {data.mine && <p>我的最佳　{data.mine.value}</p>}
+      {user && uploaded && <label className="gh-rank-sharing">
+        <input type="checkbox" checked={pending??data.avatarShared} disabled={pending!==null} onChange={e=>void share(e.currentTarget.checked)}/>
+        在本游戏的两个排行榜公开我的当前头像
+      </label>}
+      {notice && <p role="alert">{notice}</p>}
+      {data.mine && <p className="gh-rank-me"><RankPhoto src={data.mine.avatar}/>我的最佳　{data.mine.value}</p>}
       {!data.entries.length && <p>还没有成绩</p>}
-      <ol>{data.entries.map(e=><li key={e.rank}><b>{e.name}</b>　{e.value}</li>)}</ol>
+      <ol className="gh-ranking">{data.entries.map(e=><li key={e.rank}>
+        <span>{e.rank}</span><RankPhoto src={e.avatar}/><b>{e.name}</b><strong>{e.value}</strong>
+      </li>)}</ol>
     </>}
   </>;
 }
@@ -187,11 +217,19 @@ export function Player({version,mode,moderation=false}:{version:string;mode:"gam
     {shouldRetryOnError:false,revalidateOnFocus:false,revalidateOnReconnect:false,dedupingInterval:0});
   const [panel,setPanel] = useState<"login"|"rank"|"achievements"|null>(null);
   const [run,setRun] = useState(0);
+  const counted = useRef<number|null>(null);
+  const [plays,setPlays] = useState(0);
+  const onReady = useCallback(()=>{
+    // Signing in remounts the iframe but doesn't start a new play.
+    if (!data?.game.live || moderation || counted.current===run) return;
+    counted.current=run;
+    void recordPlay(data.game).then(({play_count})=>setPlays(n=>Math.max(n,play_count))).catch(()=>{});
+  },[data,moderation,run]);
   const container=useRef<HTMLDivElement>(null);
   const login=useCallback(()=>setPanel("login"),[]);
   const user=viewer?.username;
   const panelContent = panel==="login" && !user ? <Account expanded/> :
-    panel==="rank" && data ? <CommunityRanks game={data.game}/> :
+    panel==="rank" && data ? <CommunityRanks game={data.game} user={user} uploaded={!!viewer?.avatar_url}/> :
     panel==="achievements" && data?.game.live && user ? <MyAchievements game={data.game} user={user}/> : null;
   return <div className="gh-player" ref={container}>
     <div className="gh-toolbar">
@@ -199,6 +237,10 @@ export function Player({version,mode,moderation=false}:{version:string;mode:"gam
       <strong>{data?.game.title}</strong>
       {data && <small>V{data.game.version_number}</small>}
       {data && !data.game.live && <small>预览</small>}
+      {data?.game.live && !moderation && <>
+        <small className="gh-plays">{Math.max(plays,data.game.play_count).toLocaleString("zh-CN")} 次游玩</small>
+        <GameLike key={user} game={data.game} user={user} login={login}/>
+      </>}
       {data?.game.live && user && <button onClick={()=>setPanel("achievements")} aria-label="我的成就" title="我的成就"><Medal/></button>}
       {data?.game.live && <button onClick={()=>setPanel("rank")} aria-label="社区排行榜"><Trophy/></button>}
       {!user && <button onClick={login}>登录</button>}
@@ -207,7 +249,7 @@ export function Player({version,mode,moderation=false}:{version:string;mode:"gam
     </div>
     {error ? <p role="alert">{error.status===404?"作品未上线或已下架。":"暂时无法打开游戏，请点击重新加载游戏。"}</p> :
       data && !isValidating && (viewer || offline) ? <Frame key={data.game.version+":"+run+":"+(user ?? "")}
-      game={data.game} url={data.url+"?hana-loader=1"} user={user} unavailable={!!offline} login={login} paused={!!panelContent}/> :
+      game={data.game} url={data.url+"?hana-loader=1"} user={user} unavailable={!!offline} login={login} paused={!!panelContent} onReady={onReady}/> :
       <div className="gh-stage" aria-busy><GameLoading/></div>}
     {panelContent &&
       <div className="gh-overlay"><section className="gh-sheet" role="dialog" aria-modal>

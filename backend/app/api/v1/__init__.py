@@ -1,4 +1,5 @@
 import pathlib
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 
 from alembic.config import Config
@@ -7,7 +8,10 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Res
 from sqlalchemy import delete, func, select, text
 from app.api.access import Admin, DB, Files, User, require_admin
 from app.api.v1 import games
-from app.models import Account, EmailCode, EncoreRound, Login, Song, Game, GameVersion, GameScore, GameAchievement, GamePlayer
+from app.models import (
+    Account, EmailCode, EncoreRound, Login, Song, Game, GameVersion, GameScore,
+    GameAchievement, GamePlayer, GameLike, SiteStats, DailyVisits,
+)
 from app.repositories.catalog import catalog, move_song
 from app.schemas import (
     AccountStatus,
@@ -49,9 +53,49 @@ async def health() -> dict[str, str]:
 def ready(db: DB) -> dict[str, str]:
     if db.scalar(text("SELECT version_num FROM alembic_version")) != HEAD:
         raise HTTPException(503, "数据库需要迁移")
-    for model in (Song, Account, EmailCode, Login, EncoreRound, Game, GameVersion, GameScore, GameAchievement, GamePlayer):
+    for model in (Song, Account, EmailCode, Login, EncoreRound, Game, GameVersion, GameScore,
+                  GameAchievement, GamePlayer, GameLike, SiteStats, DailyVisits):
         db.execute(select(model).limit(0))
     return {"status": "ready"}
+
+
+def visit_day():
+    return datetime.now(timezone(timedelta(hours=8))).date()
+
+
+@router.post("/visits")
+def record_visit(db: DB):
+    day = visit_day()
+    # The total row also serializes creation of the first counter of the day.
+    stats = db.get(SiteStats, 1, with_for_update=True)
+    daily = db.get(DailyVisits, day)
+    if daily is None:
+        daily = DailyVisits(day=day, visits=0)
+        db.add(daily)
+    daily.visits += 1
+    stats.visits += 1
+    db.commit()
+    return {"recorded": True}
+
+
+@router.get("/admin/analytics", dependencies=[Depends(require_admin)])
+def analytics(db: DB, period: Literal["7d", "30d", "all"] = "30d"):
+    today = visit_day()
+    first = db.scalar(select(func.min(DailyVisits.day))) or today
+    start = first if period == "all" else today - timedelta(days=6 if period == "7d" else 29)
+    counts = {day: visits for day, visits in db.execute(select(DailyVisits.day, DailyVisits.visits).where(
+        DailyVisits.day >= start, DailyVisits.day <= today
+    ))}
+    days = (start + timedelta(days=i) for i in range((today - start).days + 1))
+    total = db.get(SiteStats, 1).visits
+    recorded = sum(counts.values())
+    return {
+        "visits": total,
+        "period_visits": total if period == "all" else recorded,
+        "undated_visits": total - recorded if period == "all" else 0,
+        "daily": [{"date": day.isoformat(), "visits": counts.get(day, 0) if day >= first else None}
+                  for day in days],
+    }
 
 
 @router.get("/catalog")

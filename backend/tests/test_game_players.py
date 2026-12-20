@@ -111,6 +111,47 @@ def test_game_profile_does_not_expose_account_identifiers(client):
     assert client.get(url, params=params).json() == {"nickname": "花友", "avatar": "data:image/webp;base64," + webp}
 
 
+def test_ranking_avatars_are_public_only_by_choice_and_scoped_to_game_and_picture(client):
+    sign_in(client, admin=True)
+    game = publish_game(client, "头像榜")
+    other = publish_game(client, "其他榜")
+    url = f"{GAMES}/{game['id']}"
+    settings = url + "/ranking-avatar"
+    version = {"version": game["version"]}
+    for kind in ("score", "speed"):
+        assert client.post(url + "/scores", json=dict(version, kind=kind, value=10, nickname="雪花")).is_success
+    def board(kind="score"):
+        return client.get(url + "/rankings", params={"kind": kind}).json()
+
+    default = board()["mine"]["avatar"]
+    assert default.startswith("/xiaohuanong/") and default.endswith(".webp")
+    profile = client.patch("/api/v1/me", json={"nickname": "花友", "avatar": picture()}).json()
+    assert board()["mine"]["avatar"] == default
+    assert client.put(settings, json=dict(version="0"*32, shared=True)).status_code == 403
+    assert client.put(settings, json=dict(version, shared=True)).is_success
+    ranks = board()
+    avatar = ranks["mine"]["avatar"]
+    assert ranks["avatarShared"] and avatar.startswith(url + "/ranking-avatar/")
+    assert board("speed")["mine"]["avatar"] == avatar
+    assert "花友" not in str(ranks) and "/users/" not in str(ranks)
+    assert client.get(avatar).content == client.get(profile["avatar_url"]).content
+    assert client.get(avatar.replace(game["id"], other["id"])).status_code == 404
+    assert client.put(settings, json=dict(version, shared=False)).is_success
+    assert client.get(avatar).status_code == 404 and board()["mine"]["avatar"] == default
+    assert client.put(settings, json=dict(version, shared=True)).is_success
+    link = board()["mine"]["avatar"]
+    assert link != avatar
+    client.patch("/api/v1/me", json={"nickname": "花友", "avatar": picture("pink")})
+    assert client.get(link).status_code == 404
+    assert not board()["avatarShared"]
+    assert client.put(settings, json=dict(version, shared=True)).is_success
+    link = board()["mine"]["avatar"]
+    client.post("/api/v1/logout")
+    assert client.get(link).status_code == 200
+    assert board()["entries"][0]["avatar"] == link and board()["mine"] is None
+    assert client.put(settings, json=dict(version, shared=False)).status_code == 401
+
+
 def test_player_data_requires_live_game_and_matching_session(client):
     sign_in(client, admin=True)
     game = publish_game(client, "琴音")

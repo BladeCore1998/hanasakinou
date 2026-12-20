@@ -192,6 +192,7 @@
   .member-edit { gap: 10px; justify-content: space-between; }
 }
 @media (max-width: 470px) {
+  .manager-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .manager .member-row { gap: 8px; }
   .manager .member-identity { flex-basis: calc(100% - 60px); }
   .member-row .self-label { width: auto; margin-left: auto; }

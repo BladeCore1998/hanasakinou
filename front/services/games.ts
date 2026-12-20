@@ -4,30 +4,42 @@ import { request } from "./api";
 const versionSummary = z.object({
   version:z.string(), version_number:z.number().int().positive(), title:z.string(), created:z.number(),
 });
+const count = z.number().int().nonnegative();
+const likes = z.object({like_count:count, liked:z.boolean()});
 export type VersionSummary = z.infer<typeof versionSummary>;
 export const game = versionSummary.extend({
   id:z.string(), description:z.string(), reason:z.string(),
   author_nickname:z.string().nullable(), cover_url:z.string().nullable(), hide_request:z.string().nullable().optional(),
   state:z.enum(["uploading","draft","pending","approved","rejected"]),
   live:z.boolean(), expired:z.boolean().optional(), history:versionSummary.array().optional(),
+  play_count:count.default(0), like_count:count.default(0), liked:z.boolean().default(false),
 });
 export type Game = z.infer<typeof game>;
 export type GameDetails = Pick<Game,"title"|"description"> & {cover?:string|null};
 export const editDetails = (user:string,version:string,data:GameDetails) =>
   request("games/versions/"+version+"/details",game,"POST",data,user);
 const entry = z.object({
-  name:z.string(), value:z.number(), rank:z.number().nullable()
+  name:z.string(), value:z.number(), rank:z.number().nullable(),
+  avatar:z.string().regex(/^\/(xiaohuanong\/[a-z]+\.webp|api\/v1\/games\/[a-f0-9]{32}\/ranking-avatar\/[a-f0-9]{32})$/).optional(),
 });
 const board = z.object({
-  entries:z.array(entry), mine:entry.nullable()
+  entries:z.array(entry), mine:entry.nullable(), avatarShared:z.boolean().default(false)
 });
+export const shareRankingAvatar = (game:PlayedGame,user:string,shared:boolean) =>
+  request("games/"+game.id+"/ranking-avatar",z.object({shared:z.boolean()}),"PUT",{version:game.version,shared},user);
 export type GameView = "all" | "mine" | "review" | "manage";
+export type GameSort = "latest" | "popular";
 const gamePage = z.object({items:game.array(), total:z.number(), page:z.number(), size:z.number()});
-export function listGames(view:GameView, page:number, user?:string) {
+export function listGames(view:GameView, page:number, user?:string, sort:GameSort="latest") {
   const path=view==="all"?"games":"games/versions";
-  const filter=view==="review" || view==="manage" ? "&"+view+"=true" : "";
+  const filter=view==="review" || view==="manage" ? "&"+view+"=true" :
+    view==="all" && sort==="popular" ? "&sort=popular" : "";
   return request(path+"?page="+page+filter,gamePage,"GET",undefined,view==="all"?undefined:user);
 }
+export const setGameLike = (game:PlayedGame,user:string,liked:boolean) =>
+  request("games/"+game.id+"/like",likes,"PUT",{version:game.version,liked},user);
+export const recordPlay = (game:PlayedGame) =>
+  request("games/"+game.id+"/plays",z.object({play_count:count}),"POST",{version:game.version});
 export const localPreview = (user:string) => request("games/local-preview",
   z.object({base:z.string().url(),extensions:z.array(z.string())}),"GET",undefined,user);
 export async function loadGame(id:string,mode:"game"|"play"|"preview") {

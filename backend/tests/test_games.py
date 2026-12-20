@@ -181,6 +181,12 @@ def test_game_pages_and_review_queues(client):
         assert first["page"] == 1 and last["page"] == 2
         assert [item["version"] for item in first["items"] + last["items"]] == expected[::-1]
     assert client.get(GAMES + "?page=0").status_code == 422
+    oldest = client.get(GAMES + "?page=2").json()["items"][0]
+    assert client.post(f"{GAMES}/{oldest['id']}/plays", json={"version": ids[0]}).is_success
+    first = client.get(GAMES + "?sort=popular&page=1").json()
+    last = client.get(GAMES + "?sort=popular&page=2").json()
+    assert [row["version"] for row in first["items"] + last["items"]] == [ids[0], *ids[9:0:-1]]
+    assert client.get(GAMES + "?page=1").json()["items"][0]["version"] == ids[9]
     pending = client.get(VERSIONS + "?review=true&page=1").json()
     assert pending["total"] == 1 and pending["items"][0]["version"] == ids[-1]
     sign_in(client, "other")
@@ -193,7 +199,7 @@ def test_game_pages_and_review_queues(client):
 def test_delete_submission_protects_live_build_and_cleans_last_scores(client, bucket):
     from sqlalchemy import select
     from sqlalchemy.orm import Session
-    from app.models import Game, GameScore
+    from app.models import Game, GameLike, GameScore
 
     sign_in(client, admin=True)
     game = client.post(VERSIONS, json=dict(title="原版", files=[FILE], cover=picture())).json()
@@ -204,6 +210,7 @@ def test_delete_submission_protects_live_build_and_cleans_last_scores(client, bu
     client.post(base + "/author?action=submit")
     assert client.post(base + "/review", json={"action": "publish"}).is_success
     assert client.post(public + "/scores", json=dict(version=game["version"], value=7)).is_success
+    assert client.put(public + "/like", json=dict(version=game["version"], liked=True)).is_success
     assert client.post(public + "/achievements", json=dict(version=game["version"], id="win", title="获胜")).is_success
     assert client.delete(base + "?state=approved").status_code == 409
     for state in ("pending", "rejected", "approved"):
@@ -222,6 +229,7 @@ def test_delete_submission_protects_live_build_and_cleans_last_scores(client, bu
         assert client.get(VERSIONS + "?review=true").json() == []
         assert client.get(client.get(public + "/launch").json()["url"]).content == b"play"
         assert client.get(public + "/rankings").json()["mine"]["value"] == 7
+        assert client.get(public + "/launch").json()["game"]["like_count"] == 1
         assert client.get(public + "/achievements").json()["entries"][0]["id"] == "win"
     assert client.post(base + "/review", json={"action": "hide"}).is_success
     assert client.delete(base + "?state=approved").is_success
@@ -229,6 +237,7 @@ def test_delete_submission_protects_live_build_and_cleans_last_scores(client, bu
     assert not list(bucket.objects.all())
     with Session(client.app.state.engine) as db:
         assert db.get(Game, game["id"]) is None
+        assert db.scalar(select(GameLike).where(GameLike.game_id == game["id"])) is None
         assert db.scalar(select(GameScore).where(GameScore.game_id == game["id"])) is None
 
 
@@ -446,6 +455,8 @@ def test_game_schema_matches_models(database):
         assert conn.execute(text("SELECT id, version_number FROM game_versions "
                                  "WHERE game_id='old' ORDER BY id")).all() == [("a", 1), ("b", 2), ("c", 3)]
         assert conn.scalar(text("SELECT last_version_number FROM games WHERE id='old'")) == 3
+        assert conn.scalar(text("SELECT play_count FROM games WHERE id='old'")) == 0
+        assert conn.scalar(text("SELECT visits FROM site_stats WHERE id=1")) == 0
         assert conn.scalar(text("SELECT last_version_number FROM games WHERE id='encore'")) == 1
     engine.dispose()
     command.check(database)
