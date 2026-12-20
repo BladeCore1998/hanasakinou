@@ -43,6 +43,8 @@ test("账号 SDK 隔离预览、授权资料、同步进度并保护云存档",a
   await button("上传并保存草稿").click();
   await card.getByText("预览").click();
   const game=page.frameLocator(".gh-player iframe");
+  await expect(page.locator(".gh-toolbar")).toContainText("预览");
+  await expect(button("分享")).toHaveCount(0);
   const click=(label:string)=>game.getByRole("button",{name:label,exact:true}).click();
   const result=game.locator("output");
   await click("保存");

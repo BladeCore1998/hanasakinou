@@ -165,6 +165,8 @@ test("手机端撤审、重新发布、固定链接和申请下架",async({page,
   const title="回声测试";
   const card=page.getByRole("article").filter({hasText:title});
   await start(page,title,Buffer.from("<p>Echo</p>"));
+  await expect(card.getByText("预览",{exact:true})).toBeVisible();
+  await expect(card.getByText("分享",{exact:true})).toHaveCount(0);
   await card.getByText("提交审核").click();
   page.once("dialog",d=>d.accept());
   await card.getByText("撤回审核").click();
@@ -174,8 +176,10 @@ test("手机端撤审、重新发布、固定链接和申请下架",async({page,
   await card.getByText("通过并发布").click();
   await expect(card).toHaveCount(0);
   await button(page,"全部游戏").click();
-  await card.getByText("复制链接").click();
-  await expect(card).toContainText("已复制");
+  await card.getByRole("button",{name:"分享"}).click();
+  await button(page,"复制链接").click();
+  await expect(page.getByRole("dialog",{name:"分享游戏"})).toContainText("已复制");
+  await button(page,"关闭分享").click();
   const link=await page.evaluate(()=>navigator.clipboard.readText());
   expect(link).toMatch(/\/games\?game=[a-f0-9]{32}$/);
   await button(page,"我的投稿").click();
@@ -189,6 +193,10 @@ test("手机端撤审、重新发布、固定链接和申请下架",async({page,
   await expect(latest).toHaveCount(0);
   await page.goto(link);
   await expect(page.locator(".gh-toolbar strong")).toHaveText("回声新版");
+  await expect(page.frameLocator(".gh-player iframe").getByText("Echo")).toBeVisible();
+  await button(page,"分享").click();
+  await expect(page.getByRole("dialog",{name:"分享游戏"}).getByRole("img")).toBeVisible();
+  await button(page,"关闭分享").click();
   await expect(page.frameLocator(".gh-player iframe").getByText("Echo")).toBeVisible();
   await page.goto("/games");
   await button(page,"我的投稿").click();
@@ -204,6 +212,7 @@ test("手机端撤审、重新发布、固定链接和申请下架",async({page,
   page.once("dialog",d=>d.accept());
   await latest.getByText("同意下架").click();
   await expect(latest).toContainText("重新上线");
+  await expect(latest.getByText("分享",{exact:true})).toHaveCount(0);
   await expect(page.getByRole("button",{name:/审核通知/})).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBe(375);
   await page.goto(link);

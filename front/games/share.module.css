@@ -1,0 +1,58 @@
+.dialog {
+  color:var(--ink);width:min(382px,94vw);max-width:none;max-height:94dvh;
+  margin:auto;padding:0;border:none;border-radius:24px;background:white;
+  box-shadow:0 12px 48px #21103040;overscroll-behavior:contain;
+}
+.dialog::backdrop {background:#16102fa6}
+body:has(.dialog[open]) {overflow:hidden}
+.content {padding:0 17px 13px}
+.head {display:flex;align-items:center;gap:12px;min-height:56px}
+.head h2 {font:var(--section-title);font-size:18px;margin:0;flex:none}
+.head span {
+  margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-size:13px;color:var(--accent);
+}
+.head button {flex:none;display:grid;place-items:center;width:44px;height:44px;margin-right:-10px;color:var(--muted)}
+.poster,.loading {
+  display:block;padding:0;overflow:hidden;width:min(100%,max(204px,calc(74dvh - 166px)));
+  margin:auto;aspect-ratio:4/5;background:var(--paper);border-radius:15px;
+  box-shadow:0 0 0 1px var(--line);cursor:zoom-in;
+}
+.poster img {display:block;width:100%;height:auto;-webkit-touch-callout:default}
+.loading {display:grid;place-items:center;color:var(--muted);font-size:14px;cursor:default}
+.dialog[data-large=true] {width:min(720px,96vw)}
+.dialog[data-large=true] .poster {width:100%;cursor:zoom-out}
+.back {width:100%;padding:10px;margin:12px 0 8px;background:var(--primary);color:white;border-radius:24px}
+.actions {display:flex;justify-content:space-around;gap:3px;padding:16px 0 12px}
+.actions :is(a,button) {
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;
+  line-height:1.45;font-size:13px;color:var(--ink);text-decoration:none;white-space:nowrap;
+}
+.actions span {
+  display:grid;place-items:center;width:44px;height:44px;border-radius:50%;
+  color:var(--accent);background:var(--tint);
+}
+.actions svg {width:23px;height:23px}
+.actions .save span {background:#ffedf5;color:#bc477c}
+.actions .wechat span {background:#10ae64;color:white}
+.actions .qq span {background:#2298ed;color:white}
+.actions :is(.wechat,.qq) svg {width:27px;height:27px}
+.actions [aria-disabled=true] {opacity:.5;pointer-events:none}
+.actions :is(a,button):hover span {box-shadow:0 0 0 2px white,0 0 0 3px var(--field)}
+.hint {text-align:center;font-size:13px;color:var(--muted)}
+.dialog input {width:100%;margin-top:8px;padding:8px;border:1px solid var(--field);border-radius:8px;font-size:16px}
+@media(max-width:520px){
+  .dialog[data-large=true] {width:100vw;max-height:100dvh;border-radius:0}
+  .dialog[data-large=true] .poster {width:100vw;margin-inline:-17px;border-radius:0}
+  .dialog[data-large=true] .content {padding-inline:17px}
+}
+@media(max-width:355px){
+  .content {padding-inline:10px}
+  .actions :is(a,button) {font-size:12px}
+}
+@media(max-height:500px) and (min-width:540px){
+  .dialog[data-large=false] {width:min(94vw,650px)}
+  .dialog[data-large=false] .content {display:grid;grid-template-columns:auto 1fr;column-gap:18px;align-items:center;padding-top:13px}
+  .poster,.loading {grid-area:1 / 1 / 5 / 2;width:clamp(175px,66dvh,295px)}
+  .actions {padding:6px 0}
+}

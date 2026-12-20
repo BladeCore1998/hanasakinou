@@ -5,17 +5,17 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactElement } from "react";
 import useSWR, { useSWRConfig } from "swr";
-import { ArrowRight, ArrowUpRight, BookOpen, Clock3, Flame, Gamepad2, Upload, FolderOpen, ImagePlus, UserRound, X, Play, Link2 } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, Clock3, Flame, Gamepad2, Upload, FolderOpen, ImagePlus, UserRound, X, Play, Share2 } from "lucide-react";
 import { useViewer } from "@/services/api";
 import { Pagination } from "@/components/song-tools";
 import { listGames, decide, editDetails, removeVersion, type Game, type GameSort, type GameView, type VersionSummary } from "@/services/games";
 import { Player } from "./player";
 import { GameLike } from "./like";
+import { GameShare, defaultCover } from "./share";
 import { upload } from "./upload";
 import { LocalPreview, preparePreview, type Preview } from "./local-preview";
 
 const labels = {draft:"草稿",pending:"待审核",approved:"已通过",rejected:"已退回",uploading:"上传中"};
-const defaultCover = "/wisteria/game-cover.webp";
 
 type Editor = {mode:"upload";previous?:Game} | {mode:"details"|"resume";previous:Game};
 
@@ -189,21 +189,9 @@ function Submit({user,editor,cancel,done}:{user:string;editor:Editor;cancel:()=>
   </form>;
 }
 
-function Share({id}:{id:string}) {
-  const [copied,setCopied]=useState(false);
-  return <button type="button" onClick={async()=>{
-    const url=new URL("/games?game="+id,location.origin).href;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(()=>setCopied(false),2000);
-    } catch {window.prompt("请复制作品链接",url);}
-  }}><Link2/>{copied?"已复制":"复制链接"}</button>;
-}
-
-function Card({item,view,user,moderation,update,act,busy}:{
+function Card({item,view,user,moderation,update,act,busy,share}:{
   item:Game;view:GameView;user?:string;moderation:boolean;update:(mode:Editor["mode"])=>void;
-  act:(action:string,target?:VersionSummary)=>void;busy:boolean;
+  act:(action:string,target?:VersionSummary)=>void;busy:boolean;share:()=>void;
 }) {
   const path=moderation?"/admin/games":"/games";
   const uploading=item.state==="uploading";
@@ -230,7 +218,7 @@ function Card({item,view,user,moderation,update,act,busy}:{
       </div>}
       <div className="gh-actions">
         {!uploading && <Link className={moderation?"solid":"gh-primary"} href={path+(item.live?"?game="+item.id:"?preview="+item.version)}><Play size={16} fill="currentColor"/>{item.live?"开始游戏":"预览"}<ArrowRight/></Link>}
-        {item.live && <Share id={item.id}/>}
+        {item.live && <button type="button" aria-haspopup="dialog" onClick={share}><Share2/>分享</button>}
         {view==="review" && <>
           <button disabled={busy} onClick={()=>act("publish")}>通过并发布</button>
           <button disabled={busy} onClick={()=>act("reject")}>退回</button>
@@ -285,6 +273,7 @@ export function Hall({reviewPanel: ReviewPanel}:{reviewPanel?:ComponentType<{rev
   const [sort,setSort]=useState<GameSort>("latest");
   const hall=useRef<HTMLElement>(null);
   const [editing,setEditing]=useState<Editor>();
+  const [sharing,setSharing]=useState<Game>();
   const [notice,setNotice]=useState("");
   const [busy,setBusy]=useState(false);
   const view=!user || ((tab==="review" || tab==="manage") && !viewer?.admin)?"all":tab;
@@ -365,7 +354,7 @@ export function Hall({reviewPanel: ReviewPanel}:{reviewPanel?:ComponentType<{rev
       !data ? <p>加载中…</p> : !data.total ? <p className={moderation?"empty":undefined}>{{
         review:"暂无待审核的投稿",manage:"暂无已通过的投稿",mine:"还没有投稿，上传你的第一款游戏吧。",all:"暂无已发布的游戏"
       }[view]}</p> : <>
-        <div className="gh-grid">{data.items.map(item=><Card key={item.version} item={item} view={view} user={user} moderation={moderation} busy={busy}
+        <div className="gh-grid">{data.items.map(item=><Card key={item.version} item={item} view={view} user={user} moderation={moderation} busy={busy} share={()=>setSharing(item)}
           update={mode=>{setNotice("");setEditing({mode,previous:item});}} act={(a,target)=>void act(item,a,target)}/>)}</div>
         <Pagination page={data.page} total={data.total} size={data.size} unit={view==="all" || view==="manage"?"款":"个"} change={next=>{
           setPage(next);
@@ -374,5 +363,8 @@ export function Hall({reviewPanel: ReviewPanel}:{reviewPanel?:ComponentType<{rev
         }}/>
       </>}
   </section>;
-  return ReviewPanel ? <ReviewPanel review={list}/> : list;
+  return <>
+    {ReviewPanel ? <ReviewPanel review={list}/> : list}
+    {sharing && <GameShare game={sharing} close={()=>setSharing(undefined)}/>}
+  </>;
 }

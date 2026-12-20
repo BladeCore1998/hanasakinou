@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { z } from "zod";
-import { ArrowLeft, Maximize, Medal, RotateCcw, Trophy, X } from "lucide-react";
+import { ArrowLeft, Maximize, Medal, RotateCcw, Share2, Trophy, X } from "lucide-react";
 import { Account } from "@/components/account";
 import { useViewer } from "@/services/api";
 import {
@@ -13,6 +13,7 @@ import {
   progressInput, rankings, recordPlay, saveCloud, shareRankingAvatar, statInput, submitScore, unlockAchievement, type Game,
 } from "@/services/games";
 import { GameLike } from "./like";
+import { GameShare } from "./share";
 import { GameLoading, useGameLoading } from "./loading";
 import { achievementKey, confirmProfile, fallbackAvatar, gameRankings, MyAchievements, statsKey, usePlayTime } from "./player-data";
 
@@ -215,7 +216,7 @@ export function Player({version,mode,moderation=false}:{version:string;mode:"gam
   const {data:viewer,error:offline} = useViewer();
   const {data,error,isValidating,mutate} = useSWR(viewer || offline ? ["launch",mode,version,viewer?.username] : null,()=>loadGame(version,mode),
     {shouldRetryOnError:false,revalidateOnFocus:false,revalidateOnReconnect:false,dedupingInterval:0});
-  const [panel,setPanel] = useState<"login"|"rank"|"achievements"|null>(null);
+  const [panel,setPanel] = useState<"login"|"rank"|"achievements"|"share"|null>(null);
   const [run,setRun] = useState(0);
   const counted = useRef<number|null>(null);
   const [plays,setPlays] = useState(0);
@@ -243,14 +244,16 @@ export function Player({version,mode,moderation=false}:{version:string;mode:"gam
       </>}
       {data?.game.live && user && <button onClick={()=>setPanel("achievements")} aria-label="我的成就" title="我的成就"><Medal/></button>}
       {data?.game.live && <button onClick={()=>setPanel("rank")} aria-label="社区排行榜"><Trophy/></button>}
+      {data?.game.live && !error && <button onClick={()=>setPanel("share")} aria-label="分享" title="分享" aria-haspopup="dialog"><Share2/></button>}
       {!user && <button onClick={login}>登录</button>}
       <button aria-label="重新加载游戏" disabled={isValidating} onClick={()=>{setRun(run+1);void mutate().catch(()=>{});}}><RotateCcw/></button>
       <button aria-label="全屏" onClick={()=>document.fullscreenElement?document.exitFullscreen():container.current?.requestFullscreen?.()}><Maximize/></button>
     </div>
     {error ? <p role="alert">{error.status===404?"作品未上线或已下架。":"暂时无法打开游戏，请点击重新加载游戏。"}</p> :
       data && !isValidating && (viewer || offline) ? <Frame key={data.game.version+":"+run+":"+(user ?? "")}
-      game={data.game} url={data.url+"?hana-loader=1"} user={user} unavailable={!!offline} login={login} paused={!!panelContent} onReady={onReady}/> :
+      game={data.game} url={data.url+"?hana-loader=1"} user={user} unavailable={!!offline} login={login} paused={!!panelContent || panel==="share"} onReady={onReady}/> :
       <div className="gh-stage" aria-busy><GameLoading/></div>}
+    {panel==="share" && data?.game.live && <GameShare game={data.game} close={()=>setPanel(null)}/>}
     {panelContent &&
       <div className="gh-overlay"><section className="gh-sheet" role="dialog" aria-modal>
         <button className="gh-close" aria-label="关闭" onClick={()=>setPanel(null)}><X/></button>
