@@ -53,7 +53,7 @@ class EmailInput(Payload):
 
 
 class CodeRequest(EmailInput):
-    purpose: Literal["register", "reset"]
+    purpose: Literal["register", "reset", "bind"]
 
 
 CODE_DIGITS = 4
@@ -70,6 +70,14 @@ class VerifiedPassword(EmailInput):
         if not code.isascii() or not code.isdigit():
             raise ValueError(f"请输入 {CODE_DIGITS} 位数字")
         return value
+
+
+class Registration(VerifiedPassword):
+    fallback_username: str | None = Field(default=None, pattern=r"^fan_[0-9a-f]{20}$")
+
+
+class EmailBinding(VerifiedPassword):
+    password: CurrentPassword
 
 
 SongId = Annotated[str, Field(pattern=r"^[a-z0-9_-]{1,64}$")]

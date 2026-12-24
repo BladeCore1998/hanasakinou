@@ -56,6 +56,12 @@
 .auth-form .button { width: 100%; margin-top: 12px; }
 .auth-form [role=alert] { color: #a72d54; }
 .auth-form [role=status] { color: #684583; }
+.registration-fallback { display: grid; gap: 6px; padding: 12px; background: var(--tint);
+  border-radius: 11px; font-size: 14px; line-height: 1.6; }
+.registration-fallback input { padding: 8px; font: 14px monospace; color: var(--accent); }
+.email-settings { margin-top: 20px; font-size: 14px; color: var(--muted); }
+.email-settings summary { color: var(--accent); cursor: pointer; font-size: 15px; font-weight: 600; }
+.email-settings p { margin-top: 10px; }
 .password-settings { margin-top: 20px; border-block: 1px solid var(--line); }
 .password-settings > button { display: flex; align-items: center; gap: 8px; width: 100%;
   padding: 15px 0; color: var(--accent); font-size: 15px; font-weight: 600; }

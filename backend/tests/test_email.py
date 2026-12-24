@@ -1,4 +1,5 @@
 import secrets
+import smtplib
 from concurrent.futures import ThreadPoolExecutor
 from email import policy
 from email.parser import BytesParser
@@ -18,6 +19,7 @@ SEND = API + "/auth/email-code"
 REGISTER = API + "/auth/register"
 RESET = API + "/auth/reset-password"
 CHANGE = API + "/auth/change-password"
+BIND = API + "/auth/bind-email"
 GAME = API + "/games/versions"
 
 
@@ -47,7 +49,7 @@ def issue(client, inbox, purpose="register"):
 
 
 @pytest.mark.parametrize(
-    ("purpose", "action"), [("register", "注册账号"), ("reset", "重置密码")]
+    ("purpose", "action"), [("register", "注册账号"), ("reset", "重置密码"), ("bind", "绑定邮箱")]
 )
 def test_verification_message(purpose, action):
     mail_message = mail.verification_message(
@@ -216,12 +218,129 @@ def test_invalid_address_and_disabled_delivery(client):
     settings = client.app.state.settings
     settings.smtp_host = ""
     for _ in range(2):
-        assert (
-            client.post(SEND, json={"email": EMAIL, "purpose": "reset"}).status_code
-            == 503
-        )
+        response = client.post(SEND, json={"email": EMAIL, "purpose": "reset"})
+        assert response.status_code == 503 and "fallback" not in response.json()
     with Session(client.app.state.engine) as db:
         assert db.scalar(select(EmailCode)) is None
+
+
+def failed_registration(client, monkeypatch, email=EMAIL):
+    settings = client.app.state.settings
+    settings.smtp_host = "smtp.example.invalid"
+    settings.mail_from = "sender@example.com"
+
+    def refused(*args, **kwargs):
+        raise smtplib.SMTPDataError(554, b"private diagnostics")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(smtplib, "SMTP_SSL", refused)
+        result = client.post(SEND, json={"email": email, "purpose": "register"})
+    assert result.status_code == 503 and "private diagnostics" not in result.text
+    fallback = result.json()["fallback"]
+    assert len(fallback["code"]) == 4 and fallback["code"].isdigit()
+    return {
+        "email": email, "code": fallback["code"], "fallback_username": fallback["username"],
+        "password": secrets.token_urlsafe(),
+    }
+
+
+def test_mail_outage_registers_only_unbound_account(client, monkeypatch, caplog):
+    data = failed_registration(client, monkeypatch)
+    assert "type=SMTPDataError smtp_code=554" in caplog.text
+    assert "private diagnostics" not in caplog.text and EMAIL not in caplog.text
+    assert client.post(SEND, json={"email": EMAIL, "purpose": "register"}).status_code == 429
+    normal = {k: v for k, v in data.items() if k != "fallback_username"}
+    assert client.post(REGISTER, json=normal).status_code == 400
+    assert client.post(REGISTER, json={**data, "email": "other@example.com"}).status_code == 400
+    assert client.post(REGISTER, json={**data, "fallback_username": "fan_" + "a" * 20}).status_code == 400
+    assert client.post(RESET, json=data).status_code == 422
+    assert client.post(RESET, json=normal).status_code == 400
+    result = client.post(REGISTER, json=data)
+    assert result.status_code == 201
+    user = result.json()
+    assert user["username"] == data["fallback_username"] and user["email"] is None
+    assert not user["admin"] and client.get(API + "/me").json() == user
+    assert client.post(REGISTER, json=data).status_code == 400
+    client.post(API + "/logout")
+    login = {"username": EMAIL, "password": data["password"]}
+    assert client.post(API + "/login", json=login).status_code == 401
+    assert client.post(API + "/login", json={**login, "username": user["username"]}).json() == user
+
+
+def test_fallback_expires_and_is_superseded(client, monkeypatch):
+    data = failed_registration(client, monkeypatch)
+    with Session(client.app.state.engine) as db:
+        db.execute(update(EmailCode).values(sent_at=int(time()) - 601))
+        db.commit()
+    assert client.post(REGISTER, json=data).status_code == 400
+    fresh = failed_registration(client, monkeypatch)
+    with Session(client.app.state.engine) as db:
+        db.execute(update(EmailCode).values(sent_at=int(time()) - 61))
+        db.commit()
+    monkeypatch.setattr(mail, "deliver", lambda *args: None)
+    assert client.post(SEND, json={"email": EMAIL, "purpose": "register"}).status_code == 200
+    assert client.post(REGISTER, json=fresh).status_code == 400
+
+
+def test_outage_never_changes_existing_email_owner(client, monkeypatch):
+    codes = {}
+    signup = {"email": EMAIL, "purpose": "register"}
+    with monkeypatch.context() as patch:
+        patch.setattr(mail, "deliver", lambda _, email, purpose, code: codes.update({purpose: code}))
+        assert client.post(SEND, json=signup).status_code == 200
+    password = secrets.token_urlsafe()
+    owner = {"email": EMAIL, "password": password, "code": codes["register"]}
+    assert client.post(REGISTER, json={**owner, "fallback_username": "fan_" + "a" * 20}).status_code == 400
+    original = client.post(REGISTER, json=owner).json()
+    client.post(API + "/logout")
+    with Session(client.app.state.engine) as db:
+        db.execute(update(EmailCode).values(sent_at=int(time()) - 61))
+        db.commit()
+    again = failed_registration(client, monkeypatch)
+    assert client.post(REGISTER, json=again).json()["email"] is None
+    assert client.post(API + "/login", json={"username": EMAIL, "password": password}).json() == original
+
+
+def test_fallback_replaces_mail_code_and_can_only_be_used_once(client, monkeypatch):
+    from fastapi import HTTPException
+
+    sent = []
+
+    def timed_out(settings, address, purpose, code):
+        sent.append(code)
+        raise HTTPException(503, "timeout")
+
+    monkeypatch.setattr(mail, "deliver", timed_out)
+    result = client.post(SEND, json={"email": EMAIL, "purpose": "register"})
+    fallback = result.json()["fallback"]
+    assert fallback["code"] != sent[0]
+    normal = {"email": EMAIL, "password": secrets.token_urlsafe(), "code": sent[0]}
+    assert client.post(REGISTER, json=normal).status_code == 400
+    data = {**normal, "code": fallback["code"], "fallback_username": fallback["username"]}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: client.post(REGISTER, json=data).status_code, range(2)))
+    assert sorted(results) == [201, 400]
+
+
+def test_bind_after_recovery_requires_password_and_real_code(client, monkeypatch):
+    data = failed_registration(client, monkeypatch)
+    user = client.post(REGISTER, json=data).json()
+    request = {"email": EMAIL, "purpose": "bind"}
+    assert client.post(SEND, json=request).status_code == 409
+    client.headers["X-Hana-Account"] = user["username"]
+    client.app.state.settings.smtp_host = ""
+    failed = client.post(SEND, json=request)
+    assert failed.status_code == 503 and "fallback" not in failed.json()
+    assert client.post(BIND, json=data).status_code == 422
+    delivered = {}
+    monkeypatch.setattr(mail, "deliver", lambda _, email, purpose, code: delivered.update({purpose: code}))
+    assert client.post(SEND, json=request).status_code == 200
+    bind = {"email": EMAIL, "password": data["password"], "code": delivered["bind"]}
+    assert client.post(BIND, json={**bind, "password": secrets.token_urlsafe()}).status_code == 400
+    assert client.post(BIND, json=bind).json() == {**user, "email": EMAIL}
+    assert client.post(BIND, json=bind).status_code == 409
+    client.post(API + "/logout")
+    assert client.post(API + "/login", json={"username": EMAIL, "password": data["password"]}).status_code == 200
 
 
 def test_single_use_under_concurrency(client, inbox):

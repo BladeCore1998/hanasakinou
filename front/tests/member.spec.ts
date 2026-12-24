@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 // 避免错误截图包含临时验证码。只在没有表单值时显式留图。
 test.use({ screenshot: "off", hasTouch: true, viewport: { width: 390, height: 844 }, actionTimeout:15000 });
 
-async function verifyEmail(page: Page, password: string, email = "member-reset@example.com") {
+async function enterCode(page: Page, email: string) {
   await page.getByLabel("邮箱", { exact: true }).fill(email);
   await page.getByRole("button", { name: "获取验证码" }).click();
   await expect(page.getByRole("status")).toContainText("本地预览", { timeout: 15000 });
@@ -17,12 +17,73 @@ async function verifyEmail(page: Page, password: string, email = "member-reset@e
   const field = page.getByLabel("邮箱验证码");
   await expect(field).toHaveAttribute("maxlength", "4");
   await field.fill(code);
+}
+
+async function verifyEmail(page: Page, password: string, email = "member-reset@example.com") {
+  await enterCode(page, email);
   for (const input of [page.locator("#password"), page.getByLabel("确认密码")]) {
     await expect(input).toHaveAttribute("minlength", "8");
     await expect(input).toHaveAttribute("maxlength", "64");
     await input.fill(password);
   }
 }
+
+test("发信 503 自动填写临时注册码，注册后可用账号登录并补绑邮箱", async ({ page }) => {
+  test.setTimeout(80000);
+  const password = randomBytes(20).toString("hex");
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/account");
+  await page.getByRole("button", { name: "邮箱注册" }).click();
+  await page.locator("#identity").fill("outage@example.com");
+  await page.getByText("获取验证码").click();
+  const temporary = page.getByLabel("临时注册码");
+  await expect(temporary).toHaveValue(/^[0-9]{4}$/);
+  await expect(temporary).toHaveAttribute("readonly", "");
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  const username = await page.getByLabel("请保存登录账号").inputValue();
+  await page.locator("#password").fill(password);
+  await page.getByLabel("确认密码").fill(password);
+  await page.getByRole("button", { name: "注册", exact: true }).click();
+  await expect(page.locator(".profile-email")).toHaveText(username);
+  await page.getByText("退出登录").click();
+  await page.locator("#identity").fill(username);
+  await page.locator("#password").fill(password);
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await page.getByText("绑定邮箱", { exact: true }).click();
+  await enterCode(page, "recovered@example.com");
+  await page.getByLabel("当前密码").fill(password);
+  await page.getByText("确认绑定").click();
+  await expect(page.locator(".profile-email")).toHaveText("recovered@example.com");
+});
+
+test("普通 503、切换邮箱和找回密码不会自动填码", async ({ page }) => {
+  await page.goto("/account");
+  await page.getByRole("button", { name: "邮箱注册" }).click();
+  const email = page.locator("#identity");
+  const send = page.getByText("获取验证码");
+  const error = page.locator(".auth-form").getByRole("alert");
+  await email.fill("unavailable@example.com");
+  await page.route("**/api/v1/auth/email-code", route => {
+    const { email } = route.request().postDataJSON();
+    const fallback = email === "unavailable@example.com" ? undefined : { username: "fan_" + "a".repeat(20), code: "0012" };
+    return route.fulfill({ status: 503, json: { fallback } });
+  });
+  await send.click();
+  await expect(error).toHaveText("服务暂不可用");
+  await expect(page.getByLabel("邮箱验证码")).toHaveValue("");
+  await email.fill("temp@example.com");
+  await send.click();
+  await expect(page.getByLabel("临时注册码")).toHaveValue("0012");
+  await email.fill("another@example.com");
+  await expect(page.getByLabel("邮箱验证码")).toHaveValue("");
+  await send.click();
+  await expect(page.getByLabel("临时注册码")).toHaveValue("0012");
+  await page.getByText("返回登录").click();
+  await page.getByText("忘记密码？").click();
+  await send.click();
+  await expect(error).toContainText("暂时无法发送验证码");
+  await expect(page.getByLabel("邮箱验证码")).toHaveValue("");
+});
 
 test("普通用户在我的账号修改密码并用新密码登录", async ({ page }, info) => {
   test.setTimeout(60000);

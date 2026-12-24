@@ -3,25 +3,27 @@
 import Link from "next/link";
 import { ChevronDown, LockKeyhole } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { changePassword, register, resetPassword, sendCode, signIn, signOut, useViewer } from "@/services/api";
+import { bindEmail, changePassword, register, resetPassword, sendCode, signIn, signOut, useViewer } from "@/services/api";
 import { Avatar, Profile } from "./profile";
 
-type Mode = "login" | "register" | "reset";
-const titles = { login: "登录", register: "注册", reset: "重置密码" };
+type Mode = "login" | "register" | "reset" | "bind";
+const titles = { login: "登录", register: "注册", reset: "重置密码", bind: "确认绑定" };
 const newPasswordLimits = { minLength: 8, maxLength: 64 };
 // 已有账号可能使用旧规则允许的长密码。
 const loginLimits = { minLength: 8, maxLength: 128 };
 
-function AuthForm({ admin }: { admin: boolean }) {
+function AuthForm({ admin = false, bindUsername }: { admin?: boolean; bindUsername?: string }) {
   const { mutate } = useViewer();
-  const [mode, setMode] = useState<Mode>("login");
+  const [mode, setMode] = useState<Mode>(bindUsername ? "bind" : "login");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
+  const [fallbackUsername, setFallbackUsername] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [remaining, setRemaining] = useState(0);
   const login = mode === "login";
+  const newPassword = mode === "register" || mode === "reset";
 
   useEffect(() => {
     if (!remaining) return;
@@ -31,6 +33,7 @@ function AuthForm({ admin }: { admin: boolean }) {
 
   function clearVerification() {
     setCode("");
+    setFallbackUsername(undefined);
     setNotice("");
     setError("");
     setRemaining(0);
@@ -42,14 +45,17 @@ function AuthForm({ admin }: { admin: boolean }) {
   }
 
   async function requestCode() {
-    if (mode === "login") return;
+    if (busy || mode === "login") return;
     setBusy(true);
-    setNotice("");
-    setError("");
+    clearVerification();
     try {
-      const delivery = await sendCode(email.trim(), mode);
-      setCode("");
+      const delivery = await sendCode(email.trim(), mode, bindUsername);
       setRemaining(60);
+      if (!delivery.sent) {
+        setCode(delivery.code);
+        setFallbackUsername(delivery.username);
+        return;
+      }
       setNotice(delivery.preview ? "当前为本地预览，请在 backend/.local-preview/latest.txt 查看验证码，不会发到真实邮箱。" : "验证码已发送，请在 10 分钟内填写。");
     } catch (err) {
       setError(err instanceof Error ? err.message : "发送失败，请稍后重试");
@@ -60,12 +66,13 @@ function AuthForm({ admin }: { admin: boolean }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const input = new FormData(event.currentTarget);
     const password = String(input.get("password"));
     const address = email.trim();
     setError("");
     setNotice("");
-    if (!login && password !== input.get("confirm")) {
+    if (newPassword && password !== input.get("confirm")) {
       setError("两次输入的密码不一致");
       return;
     }
@@ -75,8 +82,11 @@ function AuthForm({ admin }: { admin: boolean }) {
         await resetPassword(address, code, password);
         change("login");
         setNotice("密码已更新，请使用新密码登录。");
+      } else if (bindUsername) {
+        const user = await bindEmail(bindUsername, address, code, password);
+        await mutate(user, { revalidate: false });
       } else {
-        const user = login ? await signIn(address, password) : await register(address, code, password);
+        const user = login ? await signIn(address, password) : await register(address, code, password, fallbackUsername);
         await mutate(user, { revalidate: false });
       }
     } catch (err) {
@@ -90,7 +100,7 @@ function AuthForm({ admin }: { admin: boolean }) {
     <form className="auth-form" onSubmit={submit}>
       {mode === "reset" ? (
         <h2>找回密码</h2>
-      ) : !admin && (
+      ) : !admin && !bindUsername && (
         <div className="auth-tabs">
           {(["login", "register"] as const).map(tab =>
             <button key={tab} type="button" aria-pressed={mode === tab} disabled={busy}
@@ -107,9 +117,10 @@ function AuthForm({ admin }: { admin: boolean }) {
           setEmail(next);
         }} />
       {!login && <>
-        <label htmlFor="code">邮箱验证码</label>
+        <label htmlFor="code">{fallbackUsername ? "临时注册码" : "邮箱验证码"}</label>
         <div className="code-line">
-          <input id="code" name="code" required inputMode="numeric" autoComplete="one-time-code"
+          <input id="code" name="code" required inputMode="numeric" autoComplete={fallbackUsername ? "off" : "one-time-code"}
+            readOnly={!!fallbackUsername}
             value={code} onChange={e => setCode(e.target.value)} disabled={busy}
             maxLength={4} pattern="[0-9]{4}" placeholder="4 位数字" />
           <button type="button" disabled={busy || remaining > 0 || !email.trim()}
@@ -120,12 +131,19 @@ function AuthForm({ admin }: { admin: boolean }) {
             {remaining ? remaining + " 秒后重发" : "获取验证码"}
           </button>
         </div>
+        {fallbackUsername && <div className="registration-fallback" role="status">
+          <p>邮件暂时无法发送，已自动填入临时注册码。请在 10 分钟内注册。</p>
+          <label htmlFor="fallback-username">请保存登录账号</label>
+          <input id="fallback-username" readOnly autoComplete="username" value={fallbackUsername}
+            onFocus={event => event.currentTarget.select()}/>
+          <p>邮箱尚未绑定。请用上方账号和密码登录，稍后可在「我的账号」绑定邮箱。</p>
+        </div>}
       </>}
-      <label htmlFor="password">{mode === "reset" ? "新密码" : "密码"}</label>
+      <label htmlFor="password">{mode === "reset" ? "新密码" : bindUsername ? "当前密码" : "密码"}</label>
       <input key={mode} id="password" name="password" type="password" required
-        {...(login ? loginLimits : newPasswordLimits)}
-        autoComplete={login ? "current-password" : "new-password"} placeholder={login ? "请输入密码" : "8 至 64 个字符"} />
-      {!login && <>
+        {...(newPassword ? newPasswordLimits : loginLimits)}
+        autoComplete={newPassword ? "new-password" : "current-password"} placeholder={newPassword ? "8 至 64 个字符" : "请输入密码"} />
+      {newPassword && <>
         <label htmlFor="confirm">确认密码</label>
         <input id="confirm" type="password" name="confirm" autoComplete="new-password" required
           {...newPasswordLimits} placeholder="再输入一次密码" />
@@ -133,8 +151,8 @@ function AuthForm({ admin }: { admin: boolean }) {
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
       <button className="button primary" type="submit" disabled={busy}>{titles[mode]}</button>
-      <button type="button" className="auth-switch" disabled={busy}
-        onClick={() => change(login ? "reset" : "login")}>{login ? "忘记密码？" : "返回登录"}</button>
+      {!bindUsername && <button type="button" className="auth-switch" disabled={busy}
+        onClick={() => change(login ? "reset" : "login")}>{login ? "忘记密码？" : "返回登录"}</button>}
     </form>
   );
 }
@@ -220,6 +238,11 @@ export function Account({ admin = false, expanded = false }: { admin?: boolean; 
     <>
       {expanded && data.nickname && <Profile key={data.username} username={data.username} email={data.email}
         nickname={data.nickname} avatar={data.avatar_url} admin={data.admin}/>}
+      {expanded && !data.email && !data.admin && <details key={"email-" + data.username} className="email-settings">
+        <summary>绑定邮箱</summary>
+        <p>绑定后可用邮箱登录和找回密码。绑定前，请妥善保存上方的登录账号。</p>
+        <AuthForm bindUsername={data.username}/>
+      </details>}
       {expanded && <PasswordSettings key={"password-" + data.username} username={data.username} email={data.email}/>}
       <div className="account">
         {!expanded && <>

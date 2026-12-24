@@ -20,7 +20,7 @@ const viewer = profile.extend({
 });
 
 class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(public status: number, message: string, public fallback?: unknown) { super(message); }
 }
 
 export async function request<T>(path: string, schema: z.ZodType<T>, method = "GET", data?: object, user?: string, keepalive = false) {
@@ -40,7 +40,7 @@ export async function request<T>(path: string, schema: z.ZodType<T>, method = "G
     if (!response.ok) {
       const detail = response.status < 500 && typeof payload?.detail === "string" ? payload.detail :
         response.status === 413 ? "请求过大，请检查文件大小或服务器上传限制" : "服务暂不可用";
-      throw new ApiError(response.status, detail);
+      throw new ApiError(response.status, detail, payload?.fallback);
     }
     const result = schema.safeParse(payload);
     if (!result.success) throw new ApiError(502, "数据格式异常");
@@ -135,9 +135,30 @@ export const moderateProfile = (username: string, id: number, nickname: string, 
   request("admin/users/" + id + "/profile", z.object({updated:z.literal(true)}), "PATCH",
     {nickname, reset_avatar: reset}, username);
 
-export const sendCode = (email: string, purpose: "register" | "reset") =>
-  request("auth/email-code", z.object({ sent: z.literal(true), preview: z.boolean() }), "POST", { email, purpose });
-export const register = (email: string, code: string, password: string) =>
-  request("auth/register", viewer, "POST", { email, code, password });
+const registrationFallback = z.object({
+  username: z.string().regex(/^fan_[0-9a-f]{20}$/),
+  code: z.string().regex(/^[0-9]{4}$/),
+});
+export async function sendCode(email: string, purpose: "register" | "reset" | "bind", user?: string) {
+  try {
+    return await request("auth/email-code", z.object({ sent: z.literal(true), preview: z.boolean() }),
+      "POST", { email, purpose }, user);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 503) {
+      if (purpose === "register") {
+        const fallback = registrationFallback.safeParse(err.fallback);
+        if (fallback.success) return { sent: false as const, ...fallback.data };
+      }
+      if (purpose === "reset") {
+        throw new Error("暂时无法发送验证码，请稍后重试。若还记得密码，可登录后在「我的账号」中修改。");
+      }
+    }
+    throw err;
+  }
+}
+export const register = (email: string, code: string, password: string, fallback_username?: string) =>
+  request("auth/register", viewer, "POST", { email, code, password, fallback_username });
+export const bindEmail = (username: string, email: string, code: string, password: string) =>
+  request("auth/bind-email", viewer, "POST", { email, code, password }, username);
 export const resetPassword = (email: string, code: string, password: string) =>
   request("auth/reset-password", z.object({ reset: z.literal(true) }), "POST", { email, code, password });

@@ -6,7 +6,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from sqlalchemy import delete, func, select, text
-from app.api.access import Admin, DB, Files, User, require_admin
+from app.api.access import Admin, DB, Files, User, authenticated, require_admin
 from app.api.v1 import games
 from app.models import (
     Account, EmailCode, EncoreRound, Login, Song, Game, GameVersion, GameScore,
@@ -17,10 +17,12 @@ from app.schemas import (
     AccountStatus,
     Catalog,
     CodeRequest,
+    EmailBinding,
     LoginData,
     ManagedProfile,
     PasswordChange,
     ProfileChange,
+    Registration,
     RoleChange,
     SongCreate,
     SongEdit,
@@ -144,8 +146,14 @@ def login(db: DB, request: Request, response: Response, data: LoginData) -> View
 
 
 @router.post("/auth/email-code")
-def email_code(db: DB, request: Request, data: CodeRequest) -> dict[str, bool]:
-    verification.send_code(db, request.app.state.settings, data)
+def email_code(
+    db: DB, request: Request, response: Response, data: CodeRequest
+) -> dict[str, bool] | dict[str, str | dict[str, str]]:
+    account = authenticated(request, db) if data.purpose == "bind" else None
+    fallback = verification.send_code(db, request.app.state.settings, data, account)
+    if fallback:
+        response.status_code = 503
+        return {"detail": "邮件暂时无法发送，可使用临时注册码", "fallback": fallback}
     return {
         "sent": True,
         "preview": request.app.state.settings.smtp_security == "loopback",
@@ -154,10 +162,16 @@ def email_code(db: DB, request: Request, data: CodeRequest) -> dict[str, bool]:
 
 @router.post("/auth/register", status_code=201)
 def register(
-    db: DB, request: Request, response: Response, data: VerifiedPassword
+    db: DB, request: Request, response: Response, data: Registration
 ) -> Viewer:
     account = verification.register(db, data)
     accounts.open_session(db, request, response, account)
+    return accounts.viewer(account)
+
+
+@router.post("/auth/bind-email")
+def bind_email(db: DB, request: Request, account: User, data: EmailBinding) -> Viewer:
+    verification.bind_email(db, request, account, data)
     return accounts.viewer(account)
 
 

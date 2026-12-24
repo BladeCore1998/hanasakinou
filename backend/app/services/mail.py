@@ -40,6 +40,10 @@ def verification_message(
         action = "注册账号"
         greeting = "初次见面，送你一朵小花！"
         prompt = "在注册页填好验证码，就来听我唱歌吧 ♪"
+    elif purpose == "bind":
+        action = "绑定邮箱"
+        greeting = "确认一下你的邮箱吧！"
+        prompt = "请在「我的账号」中填写验证码，绑定后可用这个邮箱登录和找回密码。"
     else:
         action = "重置密码"
         greeting = "欢迎回来，等你好久啦！"
@@ -125,6 +129,7 @@ def _send(settings: Settings, message: EmailMessage) -> None:
     if not settings.smtp_host or not settings.mail_from:
         raise HTTPException(503, "站点暂未配置发信服务，请联系管理员")
     context = ssl.create_default_context()
+    stage = "connect"
     try:
         if settings.smtp_security == "ssl":
             connection = smtplib.SMTP_SSL(
@@ -134,11 +139,22 @@ def _send(settings: Settings, message: EmailMessage) -> None:
             connection = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=5)
         with connection as server:
             if settings.smtp_security == "starttls":
+                stage = "starttls"
                 server.starttls(context=context)
             if settings.smtp_user:
+                stage = "login"
                 server.login(
                     settings.smtp_user, settings.smtp_password.get_secret_value()
                 )
+            stage = "send"
             server.send_message(message)
+            stage = "quit"
     except (OSError, smtplib.SMTPException) as exc:
+        # 原始 SMTP 响应可能包含收件地址。只记录阶段、异常类型和数字状态码。
+        status = getattr(exc, "smtp_code", None)
+        if isinstance(exc, smtplib.SMTPRecipientsRefused) and exc.recipients:
+            status = next(iter(exc.recipients.values()))[0]
+        logging.getLogger("uvicorn.error").warning(
+            "smtp_failed stage=%s type=%s smtp_code=%s", stage, type(exc).__name__, status
+        )
         raise HTTPException(503, "邮件暂时无法发送，请稍后再试") from exc

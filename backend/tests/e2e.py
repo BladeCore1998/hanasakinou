@@ -16,6 +16,13 @@ from dev.mysql import local_mysql
 from dev.preview import Inbox, local_settings
 
 
+class TestInbox(Inbox):
+    async def handle_DATA(self, server, session, envelope):
+        if "outage@example.com" in envelope.rcpt_tos:
+            return "554 Test delivery refused"
+        return await super().handle_DATA(server, session, envelope)
+
+
 def main():
     # 两套浏览器测试独立监听 API 和测试收件箱，避免并行执行时争用端口。
     isolated = os.getenv("E2E") == "1"
@@ -34,7 +41,7 @@ def main():
             )
         engine.dispose()
         path = Path(os.environ["E2E_INBOX"])
-        mailbox = Controller(Inbox(path), hostname="127.0.0.1", port=settings.smtp_port)
+        mailbox = Controller(TestInbox(path), hostname="127.0.0.1", port=settings.smtp_port)
         mailbox.start()
         try:
             uvicorn.run(
