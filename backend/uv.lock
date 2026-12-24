@@ -462,6 +462,7 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "pymysql", extra = ["rsa"] },
     { name = "sqlalchemy" },
+    { name = "tencentcloud-sdk-python-ses" },
     { name = "uvicorn" },
 ]
 
@@ -484,6 +485,7 @@ requires-dist = [
     { name = "pydantic-settings", specifier = "==2.16.4" },
     { name = "pymysql", extras = ["rsa"], specifier = "==1.2.4" },
     { name = "sqlalchemy", specifier = "==2.0.59" },
+    { name = "tencentcloud-sdk-python-ses", specifier = "==3.1.135" },
     { name = "uvicorn", specifier = "==0.38.0" },
 ]
 
@@ -1041,6 +1043,30 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/48/bb/3d8757f21e9a53d9035c9eb039a777047139a16bfdbedfc7a58241c3d914/starlette-1.10.0.tar.gz", hash = "sha256:b8399098d4c1e3522734f7235dc79b1fc967f96cf139c81e0fa30479e0685f9b", size = 2734356, upload-time = "2026-10-24T15:04:12.342Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/88/2e/947cfe02def9371c07cd5bf5b6b61c829e9aecb9904db02a66cfafbc1eec/starlette-1.10.0-py3-none-any.whl", hash = "sha256:478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4", size = 80571, upload-time = "2026-10-24T15:04:10.371Z" },
+]
+
+[[package]]
+name = "tencentcloud-sdk-python-common"
+version = "3.1.233"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "requests" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/c7/84/595b01303679cde501440b19321ca788765545053cf1b858113b0405eebb/tencentcloud_sdk_python_common-3.1.233.tar.gz", hash = "sha256:464990e1377a402f7d961a9e921255dccf56d1e5cf660f5a18df93a36b6dc862", size = 22559, upload-time = "2026-12-24T07:23:11.868Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5a/32/6832b6574713b212c2c89e1d24e017197a5c8e993309f6c2b5409af91602/tencentcloud_sdk_python_common-3.1.233-py2.py3-none-any.whl", hash = "sha256:9abbabc8c69a58ab78996f3bbe5a8d6c3b0a674e5f416edbf43aebc5e1d177a3", size = 34146, upload-time = "2026-12-24T07:23:09.987Z" },
+]
+
+[[package]]
+name = "tencentcloud-sdk-python-ses"
+version = "3.1.135"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "tencentcloud-sdk-python-common" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/2f/e9/ee7e7ee8658a6b973bf57bd2f41253fb19523df13bc2641aebd387845224/tencentcloud_sdk_python_ses-3.1.135.tar.gz", hash = "sha256:e67cfa5c5d3b5f0a65dc50829c30b9758d579c87ab3b0563a5aa00550b43aa73", size = 37893, upload-time = "2026-07-17T04:19:49.648Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e8/a0/196c42c3bcec2098dfce92e637383e4f9e0853577e66219730a81c3f42a6/tencentcloud_sdk_python_ses-3.1.135-py2.py3-none-any.whl", hash = "sha256:7519d1dafa284314cbde0d19164782cd47b3ddc013bf4a85d60232794c243fbf", size = 40137, upload-time = "2026-07-17T04:19:47.718Z" },
 ]
 
 [[package]]

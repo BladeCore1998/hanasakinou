@@ -33,6 +33,13 @@ class Settings(BaseSettings):
 
     secure_cookie: bool = False
     docs: bool = True
+    # 缺少显式选择时兼容旧部署。腾讯云模式下不读取 SMTP 凭据发信。
+    mail_provider: Literal["smtp", "tencent_ses"] = "smtp"
+    ses_region: Literal["ap-hongkong", "ap-guangzhou"] = "ap-hongkong"
+    ses_secret_id: SecretStr = SecretStr("")
+    ses_secret_key: SecretStr = SecretStr("")
+    ses_code_template_id: int = Field(default=0, ge=0)
+    ses_review_template_id: int = Field(default=0, ge=0)
     smtp_host: str = ""
     smtp_port: int = 465
     smtp_security: Literal["ssl", "starttls", "loopback"] = "ssl"
@@ -42,7 +49,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def check_transport(self):
-        if self.smtp_security == "loopback" and (
+        if self.mail_provider == "smtp" and self.smtp_security == "loopback" and (
             self.smtp_host != "127.0.0.1"
             or self.smtp_user
             or self.smtp_password.get_secret_value()

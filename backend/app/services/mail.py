@@ -9,6 +9,7 @@ from pathlib import Path
 from fastapi import HTTPException
 
 from app.config import Settings
+from app.services import tencent_ses
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 LAYOUT = (TEMPLATES / "mail.html").read_text(encoding="utf-8")
@@ -18,6 +19,7 @@ REVIEW_NOTE = (TEMPLATES / "review-note.html").read_text(encoding="utf-8")
 AVATAR = (TEMPLATES / "avatar.png").read_bytes()
 GAMEPAD = (TEMPLATES / "gamepad.png").read_bytes()
 REVIEW_REJECTED = "投稿已退回"
+CODE_ACTIONS = {"register": "注册账号", "bind": "绑定邮箱", "reset": "重置密码"}
 
 
 def _add_html(message: EmailMessage, body: str) -> EmailMessage:
@@ -36,16 +38,14 @@ def _add_html(message: EmailMessage, body: str) -> EmailMessage:
 def verification_message(
     sender: str, address: str, purpose: str, code: str
 ) -> EmailMessage:
+    action = CODE_ACTIONS[purpose]
     if purpose == "register":
-        action = "注册账号"
         greeting = "初次见面，送你一朵小花！"
         prompt = "在注册页填好验证码，就来听我唱歌吧 ♪"
     elif purpose == "bind":
-        action = "绑定邮箱"
         greeting = "确认一下你的邮箱吧！"
         prompt = "请在「我的账号」中填写验证码，绑定后可用这个邮箱登录和找回密码。"
     else:
-        action = "重置密码"
         greeting = "欢迎回来，等你好久啦！"
         prompt = "在找回密码页面填好验证码，就能设置新密码啦。"
     validity = "10 分钟内有效，仅可使用一次"
@@ -71,6 +71,10 @@ def verification_message(
 
 
 def deliver(settings: Settings, address: str, purpose: str, code: str) -> None:
+    if settings.mail_provider == "tencent_ses":
+        subject = f"花咲浓Official · {CODE_ACTIONS[purpose]}验证码"
+        tencent_ses.send_code(settings, address, subject, code)
+        return
     _send(settings, verification_message(settings.mail_from, address, purpose, code))
 
 
@@ -120,7 +124,11 @@ def review_message(
 def send_review(settings: Settings, address: str, title: str, result: str, reason: str) -> None:
     """审核已提交，发信失败不能让管理员重复执行审核。"""
     try:
-        _send(settings, review_message(settings.mail_from, address, title, result, reason))
+        if settings.mail_provider == "tencent_ses":
+            label = "退回原因" if result == REVIEW_REJECTED else "管理员说明"
+            tencent_ses.send_review(settings, address, title, result, label, reason)
+        else:
+            _send(settings, review_message(settings.mail_from, address, title, result, reason))
     except HTTPException as exc:
         logging.getLogger("uvicorn.error").warning("game_review_mail_failed status=%s", exc.status_code)
 

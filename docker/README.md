@@ -26,7 +26,7 @@ Compose 直接从 GHCR 拉取指定版本。版本号必填，镜像标签必须
 
 ## 首次启动
 
-没有 `docker/.env` 时，复制[配置样例](.env.example)为 `docker/.env`。已有文件时只补缺项，保留原有 SMTP 配置。分别为 `MYSQL_ROOT_PASSWORD`、`MYSQL_PASSWORD`、`RUSTFS_ACCESS_KEY` 和 `RUSTFS_SECRET_KEY` 设置独立的随机值。`REDIS_PASSWORD` 可选。不要提交该文件。使用旧数据卷前请先看[旧库切换](#旧库切换)。
+没有 `docker/.env` 时，复制[配置样例](.env.example)为 `docker/.env`。已有文件请按[邮件配置](../docs/邮箱注册与找回密码.md#启用真实发信)选择发信方式。分别为 `MYSQL_ROOT_PASSWORD`、`MYSQL_PASSWORD`、`RUSTFS_ACCESS_KEY` 和 `RUSTFS_SECRET_KEY` 设置独立的随机值。`REDIS_PASSWORD` 可选。不要提交该文件。使用旧数据卷前请先看[旧库切换](#旧库切换)。
 
 **启动前检查[外部访问](#外部访问)设置。** 如只需从服务器本机访问，请将相应的 `*_BIND_IP` 设为 `127.0.0.1`。
 
@@ -56,7 +56,7 @@ python deploy/smoke.py --attempts 30
 | Compose 应用项目 | `hanasakinou-app` | `hanasakinou-test`，使用独立的游戏文件卷 |
 | 宿主机前端 / API 端口 | 3000 / 8000 | 3001 / 8001 |
 
-仅在还没有测试配置时，从仓库根目录运行 `python docker/test_env.py prepare`。它从 `docker/.env` 复制应用配置，若存在 `backend/.env`，也会生成供本机运行的 `backend/.env.test`。两份文件共用新生成的 MySQL 测试密码。已有文件不会被覆盖。**SMTP 与生产相同，测试操作会实际发信。** 如需读写 RustFS，请另配仅能访问测试桶的应用密钥。
+仅在还没有测试配置时，从仓库根目录运行 `python docker/test_env.py prepare`。它从 `docker/.env` 复制应用配置，若存在 `backend/.env`，也会生成供本机运行的 `backend/.env.test`。两份文件共用新生成的 MySQL 测试密码。已有文件不会被覆盖。腾讯云 SES 模式会复制地域和模板 ID，需另配测试密钥。旧 SMTP 模式仍复用发信配置。**配置有效凭据后测试会实际发信。** 如需读写 RustFS，请另配仅能访问测试桶的应用密钥。
 
 将生成的 `docker/.env.test` 安全地放到部署机的同一路径。文件含密码，已由 Git 忽略。确认公共容器已启动、测试库名和桶名未被其他业务占用后，在部署机仓库根目录执行以下命令。第一条在现有容器内检查 Redis 1 库、创建 MySQL 测试库和账号、创建私有桶。第二条仅启动测试应用并迁移测试库，不复制生产数据。
 

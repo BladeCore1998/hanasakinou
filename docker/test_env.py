@@ -17,12 +17,13 @@ TARGETS = {
 
 
 def prepare():
-    # 保留原始引号和转义。复用 SMTP，排除 MySQL 和 RustFS 管理员密钥。
+    # 保留原始引号和转义。测试环境单独配置腾讯云密钥。
     shared = {
         "TZ", "MYSQL_HOST", "MYSQL_PORT", "MYSQL_CHARSET", "REDIS_HOST",
         "REDIS_PORT", "REDIS_PASSWORD", "RUSTFS_ENDPOINT", "RUSTFS_REGION",
         "SECURE_COOKIE", "DOCS", "SMTP_HOST", "SMTP_PORT", "SMTP_SECURITY",
-        "SMTP_USER", "SMTP_PASSWORD", "MAIL_FROM",
+        "SMTP_USER", "SMTP_PASSWORD", "MAIL_FROM", "MAIL_PROVIDER", "SES_REGION",
+        "SES_CODE_TEMPLATE_ID", "SES_REVIEW_TEMPLATE_ID",
         "GAME_UPLOAD_CONCURRENCY", "GAME_UPLOAD_WAIT_SECONDS",
     }
     password = secrets.token_hex(24)

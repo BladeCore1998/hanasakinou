@@ -47,7 +47,7 @@ def send_code(
         raise limited
     code = str(secrets.randbelow(10**CODE_DIGITS)).zfill(CODE_DIGITS)
     hashed = passwords.hash(code)
-    # 原子替换旧码；先提交再连接 SMTP，避免占用写锁。
+    # 原子替换旧码，先提交再发信，避免占用写锁。
     db.execute(delete(EmailCode).where(EmailCode.sent_at <= now - TTL))
     db.execute(
         delete(EmailCode).where(
