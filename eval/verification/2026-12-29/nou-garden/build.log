@@ -1,0 +1,44 @@
+$ next build
+▲ Next.js 16.3.8 (Turbopack)
+✓ Running next.config.ts took 35ms
+- Experiments (use with caution):
+  · proxyClientMaxBodySize: 51000000
+  · proxyTimeout: 60000
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 1237ms
+  Running TypeScript ...
+  Finished TypeScript in 2.3s ...
+  Collecting page data using 1 worker ...
+  Generating static pages using 1 worker (0/19) ...
+  Generating static pages using 1 worker (4/19) 
+  Generating static pages using 1 worker (9/19) 
+  Generating static pages using 1 worker (14/19) 
+✓ Generating static pages using 1 worker (19/19) in 636ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /about
+├ ○ /account
+├ ○ /admin
+├ ○ /admin/games
+├ ○ /classic
+├ ○ /classic/about
+├ ○ /classic/account
+├ ○ /classic/games
+├ ○ /classic/games/guide
+├ ○ /classic/songs
+├ ○ /games
+├ ○ /games/guide
+├ ○ /icon.png
+├ ○ /maintenance
+└ ○ /songs
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)  prerendered as static content
+
+exit 0

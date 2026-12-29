@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="540" height="228" viewBox="0 0 540 228" fill="none">
+ <defs>
+  <path id="s" d="M0 -9 Q1 -1 6 0 Q1 1 0 9 Q-1 1 -6 0 Q-1 -1 0 -9" fill="#ffdc9c"/>
+  <g id="sky">
+   <g fill="#d8bfff"><circle cx="16" cy="13" r="1.35"/><circle cx="9" cy="25" r="1"/><circle cx="68" cy="16" r=".7"/><circle cx="61" cy="71" r="1.6"/><circle cx="89" cy="44" r="1.1"/><circle cx="121" cy="21" r=".8"/><circle cx="181" cy="31" r="1.5"/><circle cx="215" cy="72" r=".9"/><circle cx="247" cy="18" r="1.25"/><circle cx="161" cy="91" r="1"/><circle cx="113" cy="81" r=".6"/><circle cx="18" cy="104" r=".75"/></g>
+   <use xlink:href="#s" transform="translate(43 42) scale(.64)"/><use xlink:href="#s" transform="translate(154 12) scale(.35)"/><use xlink:href="#s" transform="translate(195 64) scale(.38)"/>
+  </g>
+ </defs>
+ <use xlink:href="#sky"/><use xlink:href="#sky" transform="translate(270 106) rotate(180 130 52)"/><use xlink:href="#sky" transform="translate(530 108) rotate(180)"/><use xlink:href="#sky" transform="translate(25 112)"/>
+</svg>

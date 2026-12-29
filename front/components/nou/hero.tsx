@@ -28,6 +28,7 @@ export function Hero() {
   return (
     <section className="nou-hero" aria-label={site.artist} ref={hero}>
       <div className="nou-back" aria-hidden="true" />
+      <div className="nou-breeze" aria-hidden="true" />
       <h1 className="nou-sr">{site.name}</h1>
       <div className="nou-strands" role="group" aria-label="歌单，选一首点歌，左右方向键换歌" />
       {error && !data && <p className="nou-fail" role="status">
@@ -52,7 +53,7 @@ export function Hero() {
       <div className="nou-soil">
         <div>
           <p className="nou-greeting">{site.greeting}<Link href="/about">关于我</Link></p>
-          <p className="nou-hint">点一串歌名就能点歌，左右箭头看后面的。拿不定主意，就浇点水，让树来挑。</p>
+          <p className="nou-hint">点一串歌名就能点歌，按左右键翻页。拿不定主意，就浇点水，让树来挑。</p>
         </div>
         <div className="nou-turn" role="group" aria-label="翻看其他歌">
           <button type="button" className="nou-prev" aria-label="看前面的歌" title="也可以按键盘 ←">

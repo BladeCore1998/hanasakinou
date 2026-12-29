@@ -4,8 +4,9 @@ import Link from "next/link";
 import { PopularGames } from "@/components/nou/games";
 import { Hero } from "@/components/nou/hero";
 import { Hours } from "@/components/nou/hours";
+import { Looks } from "@/components/nou/looks";
 import { Plaque } from "@/components/nou/plaque";
-import { covers, looks, site } from "@/lib/content";
+import { covers, site } from "@/lib/content";
 
 export default function Home() {
   return (
@@ -35,17 +36,7 @@ export default function Home() {
       <Hours />
       <PopularGames />
 
-      <section className="nou-looks">
-        <h2 aria-label="四身衣服">{[..."四身衣服"].map(char => <span key={char} aria-hidden="true">{char}</span>)}</h2>
-        <ul>
-          {looks.map(({ name, when, width, height }, index) => (
-            <li key={name}>
-              <Image src={`/nou/look-${index + 1}.webp`} width={width} height={height} alt={`${site.artist}全身立绘：${name}`} unoptimized />
-              <p><strong>{name}</strong><small>{when}</small></p>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <Looks />
 
       <section className="nou-tree">
         <Image src="/nou/tree.webp" width={1254} height={1254} unoptimized

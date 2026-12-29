@@ -1,0 +1,30 @@
+# 八个页面在十种宽度下：横向溢出、脚本错误、出屏、被裁或相压的文字和按钮
+320×640 ✓ home ｜ ✓ songs ｜ ✓ games ｜ ✓ guide ｜ ✓ about ｜ ✓ account ｜ ✓ lost ｜ ✓ maintenance
+360×740 ✓ home ｜ ✓ songs ｜ ✓ games ｜ ✓ guide ｜ ✓ about ｜ ✓ account ｜ ✓ lost ｜ ✓ maintenance
+390×844 ✓ home ｜ ✓ songs ｜ ✓ games ｜ ✓ guide ｜ ✓ about ｜ ✓ account ｜ ✓ lost ｜ ✓ maintenance
+600×900 ✓ home ｜ ✓ songs ｜ ✓ games ｜ ✓ guide ｜ ✓ about ｜ ✓ account ｜ ✓ lost ｜ ✓ maintenance
+768×1024 ✓ home ｜ ✓ songs ｜ ✓ games ｜ ✓ guide ｜ ✓ about ｜ ✓ account ｜ ✓ lost ｜ ✓ maintenance
+1024×768 ✓ home ｜ ✓ songs ｜ ✓ games ｜ ✓ guide ｜ ✓ about ｜ ✓ account ｜ ✓ lost ｜ ✓ maintenance
+1280×720 ✓ home ｜ ✓ songs ｜ ✓ games ｜ ✓ guide ｜ ✓ about ｜ ✓ account ｜ ✓ lost ｜ ✓ maintenance
+1440×900 ✓ home ｜ ✓ songs ｜ ✓ games ｜ ✓ guide ｜ ✓ about ｜ ✓ account ｜ ✓ lost ｜ ✓ maintenance
+1920×1080 ✓ home ｜ ✓ songs ｜ ✓ games ｜ ✓ guide ｜ ✓ about ｜ ✓ account ｜ ✓ lost ｜ ✓ maintenance
+2560×1440 ✓ home ｜ ✓ songs ｜ ✓ games ｜ ✓ guide ｜ ✓ about ｜ ✓ account ｜ ✓ lost ｜ ✓ maintenance
+全部通过
+
+# 文字对比度（按字后面真实画面逐处取样，WCAG AA）
+检查了 2427 处文字
+全部达到 WCAG AA
+
+# 页面下载量，单位 KB，从打开到滚到页尾，浏览器没有缓存
+1440 宽 首页：改动前 1434（看到底 2335），改动后 2854（看到底 3755）
+1440 宽 歌单：改动前 829（看到底 829），改动后 1423（看到底 1423）
+1440 宽 小游戏：改动前 1220（看到底 1220），改动后 1660（看到底 1660）
+1440 宽 开发指南：改动前 740（看到底 740），改动后 1052（看到底 1052）
+1440 宽 关于我：改动前 761（看到底 761），改动后 1165（看到底 1165）
+1440 宽 账号：改动前 740（看到底 740），改动后 1142（看到底 1142）
+390 宽 首页：改动前 1273（看到底 2130），改动后 2693（看到底 3550）
+390 宽 歌单：改动前 770（看到底 770），改动后 1363（看到底 1363）
+390 宽 小游戏：改动前 832（看到底 1115），改动后 1272（看到底 1555）
+390 宽 开发指南：改动前 681（看到底 681），改动后 921（看到底 921）
+390 宽 关于我：改动前 702（看到底 702），改动后 1106（看到底 1106）
+390 宽 账号：改动前 681（看到底 681），改动后 1083（看到底 1083）

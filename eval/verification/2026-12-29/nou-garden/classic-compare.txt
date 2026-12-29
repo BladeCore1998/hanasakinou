@@ -1,0 +1,30 @@
+旧皮肤（skin=classic）与管理后台，改动前 main 229f941 与改动后，同一份模拟数据，整页截图逐像素比较
+相同 about-1440 1440x900 
+相同 about-390 390x844 
+相同 admin-analytics-1440 1440x995 
+相同 admin-analytics-390 390x1114 
+相同 admin-login-1440 1440x900 
+相同 admin-login-390 390x844 
+相同 admin-songs-1440 1440x1139 
+相同 admin-songs-390 390x1489 
+相同 admin-users-1440 1440x900 
+相同 admin-users-390 390x973 
+相同 games-1440 1440x1844 
+相同 games-390 390x4546 
+相同 games-user-1440 1440x1844 
+相同 games-user-390 390x4599 
+相同 guide-1440 1440x9973 
+相同 guide-390 390x13735 
+相同 home-1440 1440x918 
+相同 home-390 390x844 
+相同 home-admin-1440 1440x918 
+相同 home-admin-390 390x844 
+相同 home-user-1440 1440x918 
+相同 home-user-390 390x844 
+相同 login-1440 1440x900 
+相同 login-390 390x844 
+相同 profile-1440 1440x900 
+相同 profile-390 390x844 
+相同 songs-1440 1440x1176 
+相同 songs-390 390x1134 
+逐像素相同 28 个，不同 0 个

@@ -1,0 +1,1668 @@
+/* 新皮肤的第二层「紫藤花庭」：给每个版块换上场景插画和金线装饰。
+   由 (user)/layout.tsx 在 nou.css 之后引入，排版以 nou.css 为底，这里只写改动的部分。
+   场景和装饰的图片在 public/nou/garden/，路径都收在下面，可以逐张替换。
+   颜色在 nou-base.css，404 和检修页的样式在 components/status-page.module.css。 */
+
+body:has(> .nou-header) {
+  --lake: url("/nou/garden/lake.webp"); /* 首页首屏和页尾：湖边花架 */
+  --veranda: url("/nou/garden/veranda.webp"); /* 周一定休：午后茶屋 */
+  --arcade: url("/nou/garden/arcade.webp"); /* 小游戏：夜间街机厅 */
+  --glass: url("/nou/garden/glass.webp"); /* 四身衣服、关于我、账号：玻璃花房 */
+  --stage: url("/nou/garden/stage.webp"); /* 歌单页头：星光舞台 */
+  --studio: url("/nou/garden/studio.webp"); /* 开发指南：像素工坊 */
+  --bloom: url("/nou/garden/bloom.svg");
+  --stars: url("/nou/garden/constellation.svg");
+  --weave: url("/nou/garden/brocade.svg");
+  --bow: url("/nou/garden/garland.svg");
+  --vinyl: url("/nou/garden/vinyl.svg");
+  --pad: url("/nou/garden/pad.svg");
+  --night: #191641;
+  --glimmer: linear-gradient(90deg, #ccb2fe70, #fce4ad 26%, #fff5dd 53%, #f3d398 70%, #cba9ff8f);
+  --ivory: linear-gradient(110deg, #fff8df, #ffdc9d);
+  --amethyst: linear-gradient(118deg, #6454bd, #513792);
+}
+body > .nou-header,
+body:has(> .nou-header) > footer,
+.nou-soil {
+  position: relative;
+  background-color: var(--night);
+  background-image:
+    linear-gradient(90deg, #181437eb, #31205e70 50%, #181437e8), var(--stars), linear-gradient(110deg, #362968, #1d1b55);
+}
+body > .nou-header {
+  box-shadow: 0 4px 25px #15113930;
+}
+body > .nou-header::after,
+.nou-soil::before,
+body:has(> .nou-header) > footer::before {
+  display: block;
+  content: "";
+  height: 1px;
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  pointer-events: none;
+  background: var(--glimmer);
+}
+body > .nou-header .top {
+  padding-block: 0;
+}
+body > .nou-header .brand img {
+  box-shadow:
+    0 0 0 1.5px #ffedbe,
+    0 0 0 4px #e2bcff35;
+}
+body > .nou-header .artist-name > span {
+  color: #f8dcff;
+  letter-spacing: 0.05em;
+}
+body > .nou-header .top nav a {
+  font-weight: 650;
+  letter-spacing: 0.06em;
+}
+body > .nou-header .top nav a[aria-current]::after {
+  content: "";
+  width: 100%;
+  height: 7px;
+  inset: auto 0 6px;
+  background: linear-gradient(90deg, transparent, #ffe6b5 45%, transparent 45% 55%, #ffe6b5 55%, transparent) center/100% 1px
+    no-repeat;
+}
+body > .nou-header .top nav a[aria-current]::before {
+  content: "";
+  position: absolute;
+  bottom: 7px;
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  background: #ffdfa3;
+  box-shadow: 0 0 7px #ffe6b550;
+}
+body > .nou-header .user-links a {
+  border: 1px solid #e1ccff5c;
+  border-radius: 32px;
+  padding: 0 18px;
+  min-height: 38px;
+  background: #7460ae2b;
+}
+body > .nou-header .user-links a:hover {
+  border-color: currentColor;
+}
+body:has(> .nou-header) > footer {
+  font-size: 14px;
+  line-height: 1.7;
+}
+body:has(> .nou-header) > footer::before,
+.nou-soil::before {
+  top: 0;
+  bottom: auto;
+}
+body:has(> .nou-header) > footer a {
+  color: #ffebb9;
+}
+.nou-button,
+body:has(> .nou-header) .button,
+body:has(> .nou-header) .draw,
+body:has(> .nou-header) .picked button:first-of-type,
+body:has(> .nou-header) .pager button,
+body:has(> .nou-header) [class*="guide-module"][class*="__actions"] a {
+  border-radius: 14px;
+}
+.nou-button,
+body:has(> .nou-header) .button.primary {
+  background: var(--amethyst);
+  box-shadow: 0 4px 14px #4123821f;
+}
+.nou-more,
+.nou-end a,
+.nou-greeting a {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+.nou-more:hover,
+.nou-end a:hover {
+  text-decoration-thickness: 2px;
+}
+.nou h2 {
+  font-size: clamp(2.25rem, 5vw, 5.25rem);
+  line-height: 1.14;
+  letter-spacing: 0.015em;
+}
+
+/* 湖边的花架。让人物和标题的亮度独立于天空。 */
+.nou-hero {
+  background: #332966;
+}
+.nou-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 var(--soil);
+  background:
+    radial-gradient(ellipse 48% 59% at 29% 26%, #1d1b53a1, transparent),
+    linear-gradient(180deg, #1d114023, transparent 60%),
+    var(--lake) center / 100% 100% no-repeat;
+}
+.nou-hero .nou-back {
+  bottom: var(--soil);
+}
+.nou-hero .nou-back i {
+  width: clamp(74px, 10vw, 178px);
+  translate: -50% 0;
+  background: radial-gradient(ellipse 50% 62% at 50% 50%, #2a1250a0, transparent);
+  pointer-events: none;
+}
+.nou-strands {
+  bottom: var(--soil);
+}
+.nou-hero .nou-strand {
+  text-shadow:
+    0 2px 6px #20134999,
+    0 0 16px #15063090;
+  overflow: visible;
+  font-synthesis: none;
+}
+.nou-strand::before {
+  width: 1px;
+  left: calc(50% - 0.5px);
+  height: calc(var(--stem) - 18px);
+  opacity: 0.95;
+  background: linear-gradient(#dfc2a699, #fff3d0);
+  box-shadow: 0 0 5px #ffc58199;
+}
+.nou-strand::after {
+  --charm: min(calc(var(--stem) - 3px), clamp(27px, 2.65vw, 46px));
+  content: "";
+  position: absolute;
+  bottom: calc(100% - var(--stem) + 3px);
+  left: 50%;
+  translate: -50% 0;
+  width: var(--charm);
+  height: var(--charm);
+  background: var(--bloom) center/contain no-repeat;
+  filter: drop-shadow(0 1px 3px #eebaff88);
+  transition:
+    scale 0.22s,
+    filter 0.22s;
+}
+.nou-strand small {
+  font-weight: 600;
+  color: #fff2ce;
+  letter-spacing: 0.06em;
+  margin-inline-start: 0.72em;
+  text-shadow:
+    0 1px 4px #1a0a4b,
+    0 0 7px #120832;
+}
+.nou-strand:is(:hover, :focus-visible, [data-picked])::after {
+  scale: 1.17;
+  filter: drop-shadow(0 0 7px #ffe2ac);
+}
+.nou-hero .nou-strand:is(:hover, :focus-visible, [data-picked]) {
+  text-shadow:
+    0 0 12px #ffd69488,
+    0 2px 6px #351741;
+}
+.nou-strand:is(:hover, :focus-visible, [data-picked]) small {
+  color: #fff8f0;
+}
+.nou-figure {
+  filter: drop-shadow(0 4px 14px #37207355);
+}
+.nou-breeze {
+  inset: 0 0 var(--soil);
+  overflow: hidden;
+  z-index: 1;
+  pointer-events: none;
+}
+.nou-breeze i {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fffce4;
+  box-shadow:
+    0 0 5px 2px #ffda91aa,
+    0 0 18px 4px #ffcf6f88;
+  animation: drifting var(--time) var(--start) infinite ease-in-out;
+}
+.nou-breeze i.blossom {
+  width: 12px;
+  height: 7px;
+  background: linear-gradient(145deg, #ffeffc, #d99efa 80%);
+  border-radius: 90% 12% 90% 30%;
+  box-shadow: 0 0 8px #d7a2ed50;
+  animation-name: falling;
+}
+@keyframes drifting {
+  0%,
+  100% {
+    opacity: 0.08;
+    transform: translate(0, 10px);
+  }
+  45% {
+    opacity: 0.88;
+    transform: translate(var(--wind), -32px);
+  }
+  73% {
+    opacity: 0.32;
+    transform: translate(12px, -16px);
+  }
+}
+@keyframes falling {
+  0% {
+    opacity: 0;
+    transform: translate(65px, -120px) rotate(-20deg);
+  }
+  25% {
+    opacity: 0.8;
+    transform: translate(10px, -32px) rotate(65deg);
+  }
+  55% {
+    opacity: 0.72;
+    transform: translate(var(--wind), 50px) rotate(176deg) scaleX(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-84px, 188px) rotate(325deg);
+  }
+}
+/* 互动区 */
+.nou-hero .nou-soil {
+  position: absolute;
+  padding-inline: var(--nou-gutter);
+}
+.nou-greeting {
+  font-size: clamp(1.1rem, 1.65cqw, 1.6rem);
+  letter-spacing: 0.025em;
+}
+.nou-greeting a {
+  color: #ffebb9;
+  font-size: 0.9rem;
+}
+.nou-hint {
+  font-size: 0.9rem;
+}
+.nou-soil .nou-button,
+.nou-turn {
+  border: 1px solid #d7c4f482;
+  border-radius: 50px;
+  height: 52px;
+  min-height: 52px;
+  overflow: hidden;
+}
+.nou-turn {
+  background: #25174e80;
+}
+.nou-turn button {
+  width: 48px;
+}
+.nou-turn b {
+  font: 600 1rem/1.2 var(--sans);
+  letter-spacing: 0.08em;
+  min-width: 3.4em;
+}
+.nou-turn button:focus-visible {
+  outline-offset: -5px;
+  border-radius: 50%;
+}
+.nou-soil .nou-button {
+  font-size: 1rem;
+  padding-inline: 22px;
+  box-shadow:
+    inset 0 2px 2px #ffffff35,
+    0 6px 22px #10072d22;
+}
+.nou-soil .nou-water {
+  background: var(--ivory);
+  border-color: #ffffceab;
+}
+.nou-soil .nou-live {
+  background: linear-gradient(120deg, #6655bc, #524898);
+  border-color: #ccc0ff99;
+}
+.nou-soil .nou-button:hover {
+  background: white;
+  color: var(--nou-ink);
+  transform: translateY(-1px);
+}
+.nou-tag {
+  border-radius: 6px 6px 22px 22px;
+  filter: drop-shadow(0 8px 22px #12083955);
+}
+.nou-tag strong {
+  font-size: 1.35rem;
+}
+.nou-tag > div button {
+  border-radius: 12px;
+}
+.nou-tag p {
+  font-weight: 650;
+}
+.nou-tag p::before {
+  content: "";
+  display: inline-block;
+  width: 24px;
+  height: 22px;
+  vertical-align: middle;
+  background: var(--vinyl) center/contain no-repeat;
+  margin-right: 6px;
+}
+@media (min-width: 1200px) and (min-aspect-ratio: 19/10) {
+  .nou-hero::before {
+    background-size:
+      auto,
+      auto,
+      100% 114%;
+    background-position:
+      center,
+      center,
+      50% 56%;
+  }
+}
+@media (max-aspect-ratio: 6/5) {
+  .nou-hero::before {
+    background-size: auto, auto, cover;
+    background-position:
+      center,
+      center,
+      7% center;
+  }
+}
+@media (max-width: 1000px) {
+  .nou-hero .nou-soil {
+    padding-inline: var(--side);
+  }
+  .nou-soil .nou-button {
+    padding-inline: 14px;
+  }
+  .nou-greeting {
+    letter-spacing: 0;
+  }
+}
+@media (max-width: 760px) {
+  body > .nou-header .user-links a {
+    padding: 0 7px;
+    min-height: 34px;
+    white-space: nowrap;
+    font-size: 0.84rem;
+  }
+  body > .nou-header .top nav a {
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  body > .nou-header .top nav a[aria-current]::before {
+    bottom: 5px;
+  }
+  body > .nou-header .top nav a[aria-current]::after {
+    bottom: 4px;
+  }
+  .nou-hero::before {
+    background-size: auto, auto, cover;
+    background-position:
+      center,
+      center,
+      5% 50%;
+  }
+  .nou-hero .nou-soil {
+    padding-inline: clamp(12px, 3.8cqw, 18px);
+    gap: 8px 6px;
+  }
+  .nou-soil .nou-button {
+    font-size: clamp(0.875rem, 3.7cqw, 1rem);
+    gap: 4px;
+    padding-inline: 4px;
+  }
+  .nou-soil .nou-button svg {
+    width: 16px;
+  }
+  .nou-turn button {
+    width: 36px;
+  }
+  .nou-turn b {
+    font-size: 0.875rem;
+    min-width: 2.8em;
+    letter-spacing: 0;
+  }
+  .nou-greeting {
+    font-size: min(4.65cqw, 1.38rem);
+    text-align: center;
+  }
+  .nou-greeting a {
+    font-size: 0.875rem;
+    padding-block: 8px;
+    margin-left: 8px;
+  }
+  .nou-strand small {
+    letter-spacing: 0.02em;
+  }
+  .nou-strand::after {
+    --charm: 23px;
+  }
+  .nou-breeze i:nth-child(even) {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  body > .nou-header .user-links a {
+    padding: 0;
+    border: none;
+    background: none;
+    font-size: 0.8rem;
+  }
+  .nou-turn button {
+    width: 31px;
+  }
+  .nou-turn b {
+    font-size: 0.8rem;
+  }
+  .nou-greeting a {
+    font-size: 0.8125rem;
+    margin-left: 5px;
+  }
+}
+
+/* 翻唱与游戏橱窗 */
+.nou-sing,
+.nou-rings,
+.nou-tree {
+  background:
+    linear-gradient(115deg, #f2eaff73, #fffafd9c 45%, #fff4e566),
+    var(--weave) center/96px,
+    #f8f5ff;
+}
+.nou-sing,
+.nou-games {
+  padding-block: clamp(48px, 5.5vw, 92px);
+}
+.nou-sing > header h2::after,
+.nou-games > header h2::after {
+  content: "";
+  display: inline-block;
+  width: 1.42em;
+  height: 1.16em;
+  vertical-align: -0.18em;
+  margin-left: 0.3em;
+  transform: rotate(9deg);
+  background: var(--vinyl) center/contain no-repeat;
+}
+.nou-games > header h2::after {
+  background-image: var(--pad);
+  transform: rotate(-9deg);
+}
+.nou-sing > header img {
+  width: clamp(136px, 12vw, 190px);
+  margin: 0;
+  filter: drop-shadow(0 7px 7px #5c31771c);
+}
+.nou-sing > header p {
+  color: #65528c;
+}
+.nou-sing .nou-more {
+  color: var(--nou-bud);
+}
+.nou-sing > ul {
+  background: linear-gradient(90deg, #ebe1ff, #9d77d1 14%, #61419e 47%, #9c81de 90%, #efe3ff) top/100% 2px no-repeat;
+}
+.nou-sing li a::before {
+  flex-basis: clamp(28px, 2.6vw, 48px);
+  width: 24px;
+  background:
+    var(--bloom) center bottom/20px auto no-repeat,
+    linear-gradient(#976db6, #a884cc) center top/1px calc(100% - 16px) no-repeat;
+}
+.nou-sing li:nth-child(3n + 2) a::before {
+  flex-basis: clamp(42px, 4vw, 72px);
+}
+.nou-sing li span {
+  border: 3px solid white;
+  border-radius: 58px 58px 12px 12px;
+  box-shadow:
+    0 6px 18px #4524831c,
+    0 0 0 1px #cfa7da8c;
+}
+.nou .nou-sing li small {
+  max-width: 100%;
+  color: #574579;
+  text-overflow: ellipsis;
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  .nou .nou-sing li small {
+    font-size: 0.75rem;
+    letter-spacing: -0.02em;
+  }
+}
+.nou .nou-sing strong {
+  font-size: clamp(1.125rem, 1.7vw, 1.6rem);
+}
+.nou-games {
+  background:
+    linear-gradient(to bottom, #140b3930, #150f3ac7 50%, #18143ff8 95%),
+    linear-gradient(to right, #150d44ce, transparent 75%),
+    var(--arcade) center 20% / cover no-repeat,
+    #201745;
+}
+.nou-games > header {
+  text-shadow: 0 2px 12px #130b37;
+}
+.nou-games > header a {
+  padding: 0 18px;
+  border: 1px solid #ffe7c990;
+  border-radius: 48px;
+  background: #1b1247c4;
+  color: #fff5c7;
+  text-decoration: none;
+}
+.nou-games > header a:hover {
+  background: #4d348acf;
+}
+.nou-games > div {
+  align-items: start;
+}
+.nou-games div a {
+  border-radius: 16px;
+}
+.nou-games img {
+  border: 1px solid #ffe1f782;
+  border-radius: 18px;
+  box-shadow: 0 6px 20px #120d3d77;
+}
+.nou-games a:first-child strong {
+  font-size: clamp(1.25rem, 2.4vw, 2.125rem);
+}
+.nou-games small {
+  display: block;
+  margin-top: 6px;
+}
+.nou-games div a:is(:hover, :focus-visible) img {
+  outline-width: 2px;
+  outline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .nou-sing > header h2 {
+    font-size: min(8.8vw, 3.125rem);
+  }
+  .nou-sing > header p,
+  .nou-games > header p {
+    font-size: 1rem;
+    line-height: 1.7;
+  }
+  .nou-sing > header a,
+  .nou-games > header a {
+    margin-top: 10px;
+  }
+  .nou-games {
+    background-size:
+      100% 100%,
+      100% 100%,
+      auto 520px;
+    background-position:
+      center,
+      center,
+      74% top;
+    background-color: #17113e;
+  }
+  .nou-games img {
+    border-radius: 10px;
+  }
+  .nou-games div a:first-child {
+    grid-area: auto / span 2;
+  }
+}
+
+/* 午后的茶屋 */
+.nou-hours {
+  background:
+    linear-gradient(90deg, #fffaeee8 0%, #fff9ebd6 31%, #fff7ec82 44%, #fff6e800 64%),
+    var(--veranda) 50% 76%/100% 100% no-repeat,
+    #fffaef;
+}
+.nou-hours > div:first-child {
+  padding-block: clamp(70px, 7.5vw, 134px);
+}
+.nou-hours h2 {
+  font-size: clamp(3.25rem, 7.35vw, 8rem);
+  color: #4b2859;
+}
+.nou-hours dt {
+  color: #775370;
+}
+.nou-hours dl {
+  margin: 24px 0 18px;
+}
+.nou-hours dd {
+  margin-top: 5px;
+}
+.nou-hours > div > p:not([class]) {
+  line-height: 1.65;
+  max-width: 29em;
+}
+.nou-shop {
+  background: linear-gradient(#583753, #9b737a, #512345) top/100% 8px no-repeat;
+}
+.nou-shop > img {
+  width: clamp(138px, 16.2vw, 300px);
+  bottom: 4%;
+  left: -2%;
+  filter: drop-shadow(0 6px 6px #874f5d3f);
+}
+.nou .nou-noren {
+  gap: 5px;
+}
+.nou-noren li,
+.nou-noren li:first-child,
+.nou-noren li[aria-current] {
+  --fabric: linear-gradient(125deg, #51419bec, #7363bae8 68%, #48378cec);
+  padding-top: clamp(40px, 4vw, 72px);
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(#362451, #563052) center top/54% 17px no-repeat,
+    var(--weave) center 17px/68px auto repeat-y,
+    var(--fabric) center 17px/100% calc(100% - 17px) no-repeat;
+  text-shadow: 0 2px 5px #372a71;
+  height: 57%;
+  min-height: 230px;
+  border-radius: 0 0 12px 12px;
+}
+.nou-noren li:nth-child(even) {
+  height: 52%;
+}
+.nou-noren li:first-child {
+  --fabric: linear-gradient(135deg, #392052, #563061);
+  height: 44%;
+  min-height: 202px;
+}
+.nou-noren li[aria-current] {
+  --fabric: linear-gradient(130deg, #fffde3, #ffd996);
+  text-shadow: none;
+}
+.nou-noren b {
+  font-size: clamp(1.75rem, 3.2vw, 3.5rem);
+  margin-bottom: 6px;
+}
+.nou-noren li::after {
+  content: "";
+  position: absolute;
+  bottom: 7%;
+  inset-inline: 0;
+  height: 23%;
+  pointer-events: none;
+  background: var(--bloom) top center/auto 83% no-repeat;
+  opacity: 0.86;
+}
+.nou-noren li[aria-current]::after {
+  filter: drop-shadow(0 1px 2px #693ca890);
+}
+@media (max-width: 900px) {
+  .nou-hours {
+    background: linear-gradient(#fff8e8, #fff9f5), #fff9f2;
+  }
+  .nou-hours > div:first-child {
+    padding: 32px var(--nou-gutter) 48px;
+    background:
+      linear-gradient(90deg, #fffcfaef, #fff9f4b8),
+      var(--weave) center/76px;
+  }
+  .nou-hours .nou-shop {
+    background: var(--veranda) 88% 83% / cover no-repeat;
+    height: clamp(272px, 54vw, 395px);
+  }
+  .nou-shop > img {
+    width: clamp(135px, 31vw, 215px);
+    left: 7%;
+    bottom: 3%;
+  }
+  .nou-hours h2 {
+    font-size: min(15vw, 5.15rem);
+  }
+  .nou .nou-noren {
+    gap: 3px;
+  }
+  .nou-noren li,
+  .nou-noren li:nth-child(even),
+  .nou-noren li:first-child {
+    min-height: 146px;
+    padding-top: 28px;
+    height: 58%;
+  }
+  .nou-noren li:nth-child(even) {
+    height: 53%;
+  }
+  .nou-noren li:first-child {
+    height: 47%;
+  }
+  .nou-noren b {
+    font-size: clamp(1.5rem, 6.4vw, 2.2rem);
+  }
+  .nou .nou-noren small {
+    font-size: 13px;
+  }
+  .nou-noren li::after {
+    height: 21%;
+  }
+  .nou-hours dl {
+    column-gap: 22px;
+  }
+  .nou-hours dd {
+    font-size: clamp(1.25rem, 5.65vw, 1.8rem);
+  }
+  .nou-hours .nou-button {
+    padding-inline: 17px;
+  }
+  .nou-actions {
+    gap: 10px 16px;
+  }
+}
+
+/* 玻璃花房。四套立绘仍能在窄屏左右翻看。 */
+.nou-looks {
+  background:
+    linear-gradient(#fef7ff12 62%, #be88da25),
+    var(--glass) center/100% 100% no-repeat,
+    #f3ecff;
+  color: var(--nou-ink);
+  position: relative;
+}
+.nou .nou-looks h2 {
+  display: block;
+  text-align: center;
+  font-size: clamp(40px, 5.7vw, 100px);
+  color: #432d76;
+  letter-spacing: 0.1em;
+  line-height: 1.25;
+  text-shadow:
+    0 2px 10px white,
+    0 0 26px white,
+    0 0 12px white;
+}
+.nou .nou-looks h2 span {
+  display: inline;
+  margin: 0;
+}
+.nou .nou-looks h2::after,
+.nou-me h1::before,
+.nou-tree .nou-plaque h2::after {
+  content: "";
+  display: block;
+  width: clamp(170px, 20vw, 320px);
+  aspect-ratio: 320/72;
+  background: var(--bow) center/contain no-repeat;
+  margin: 3px auto 0;
+}
+.nou .nou-looks ul {
+  margin-top: clamp(8px, 1.6vw, 28px);
+  padding-bottom: clamp(28px, 3vw, 54px);
+  align-items: end;
+}
+.nou .nou-looks li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+.nou-looks li > img {
+  height: min(40vw, 840px);
+  filter: drop-shadow(0 6px 9px #38287838);
+}
+.nou-looks li p,
+.nou-looks li:first-child p {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  position: static;
+  margin-top: 8px;
+  writing-mode: horizontal-tb;
+  padding: 10px 20px 12px;
+  min-width: 70%;
+  text-align: center;
+  background: #fffdf9eb;
+  box-shadow:
+    0 3px 15px #41317c26,
+    inset 0 0 0 3px #fffdf9,
+    inset 0 0 0 4px #dfc09c;
+  border-radius: 22px 5px;
+}
+.nou .nou-looks strong {
+  font-size: clamp(1rem, 1.45vw, 1.4rem);
+  line-height: 1.35;
+}
+.nou .nou-looks small {
+  margin-top: 0;
+  color: #755a87;
+  font-size: 0.875rem;
+}
+@media (min-width: 561px) and (max-width: 820px) {
+  .nou-looks {
+    padding-inline: 1vw;
+  }
+  .nou-looks li p,
+  .nou-looks li:first-child p {
+    padding-inline: 6px;
+    min-width: 90%;
+  }
+  .nou .nou-looks strong {
+    font-size: 0.9rem;
+  }
+}
+@media (max-width: 560px) {
+  .nou-looks {
+    background-size:
+      auto,
+      auto 100%;
+    background-position:
+      center,
+      41% center;
+  }
+  .nou .nou-looks ul {
+    margin-top: 8px;
+  }
+  .nou-looks li > img {
+    height: 119vw;
+  }
+  .nou-looks li p,
+  .nou-looks li:first-child p {
+    padding: 12px 18px;
+  }
+}
+.nou .nou-plaque {
+  --screw: radial-gradient(circle, #ffefbc 2px, #c4905f 3px, transparent 3.5px);
+  background:
+    var(--screw) 0 0/34px 34px no-repeat,
+    var(--screw) 100% 0/34px 34px no-repeat,
+    var(--screw) 0 100%/34px 34px no-repeat,
+    var(--screw) 100% 100%/34px 34px no-repeat,
+    linear-gradient(130deg, #271d55ae, #44277984),
+    var(--stars),
+    #553b88;
+  border-radius: 28px 7px;
+  outline: 1px solid #efd6a8;
+  outline-offset: -12px;
+  box-shadow:
+    0 12px 26px #361b6b26,
+    0 0 0 1px #bcb2df;
+}
+.nou-plaque dl > div {
+  border-top-color: #d4bbf554;
+}
+.nou-plaque h2 {
+  font-size: clamp(2.1rem, 3.7vw, 3.75rem);
+  color: #fff2ca;
+  letter-spacing: 0.055em;
+}
+.nou-tree .nou-plaque h2::after {
+  margin: 8px 0;
+  width: clamp(150px, 15vw, 250px);
+}
+.nou .nou-plaque p {
+  color: #ffebbe;
+  font-size: clamp(1.125rem, 1.65vw, 1.7rem);
+}
+.nou-tree > .nou-plaque {
+  margin-block: clamp(38px, 4.8vw, 78px);
+}
+.nou-end {
+  color: white;
+  background:
+    linear-gradient(100deg, #1d144abf, #24174b55 68%, transparent),
+    var(--lake) 50% 65% / cover no-repeat,
+    #352961;
+  padding-block: clamp(52px, 7vw, 116px);
+}
+.nou-end h2 {
+  font-size: min(8.9vw, 7rem);
+  text-shadow: 0 3px 18px #16092b66;
+}
+.nou-end a {
+  font-size: 1.06rem;
+  text-shadow: 0 2px 5px #0b083b;
+}
+.nou-end img {
+  filter: drop-shadow(0 6px 9px #1f0c4c45);
+}
+.nou-me {
+  background:
+    linear-gradient(95deg, #fffafcea 0%, #fffaffce 30%, #fefcff10 60%),
+    var(--glass) center/cover no-repeat,
+    #f8efff;
+}
+.nou-me h1 {
+  font-size: clamp(3rem, 5.2vw, 5.35rem);
+}
+.nou-me h1::before {
+  margin: 0 0 14px -4px;
+  width: clamp(140px, 14vw, 225px);
+}
+.nou-me > img {
+  filter: drop-shadow(0 2px 14px #6e50a244);
+}
+.nou-me .nou-plaque {
+  padding-inline: clamp(32px, 3vw, 50px);
+}
+.nou-me .nou-plaque dl > div {
+  grid-template-columns: 4.5em 1fr;
+}
+.nou-rings li {
+  border-top: 1px solid #a38fbd85;
+}
+.nou-rings h2 {
+  margin-bottom: 16px;
+}
+@media (max-width: 760px) {
+  .nou-me {
+    gap: 0;
+    background:
+      linear-gradient(#fffcfddd 25%, #fff9ff33 55%, #eee4fa 79%),
+      var(--glass) center top/auto 80% no-repeat,
+      #f9efff;
+  }
+  .nou-me > img {
+    margin-top: 20px;
+  }
+  .nou-me > .nou-plaque {
+    margin-bottom: 24px;
+    padding-inline: 26px;
+  }
+  .nou-tree > .nou-plaque {
+    margin: 18px 14px 22px;
+  }
+  .nou-end nav {
+    gap: 4px 22px;
+    padding-right: 78px;
+  }
+  .nou-end a {
+    font-size: 1rem;
+  }
+  .nou-plaque dt,
+  .nou-plaque dd {
+    font-size: 0.95rem;
+  }
+  .nou-rings li {
+    font-size: 1rem;
+    grid-template-columns: 6.25em minmax(0, 1fr);
+  }
+}
+
+/* 歌单页。把钢琴留在视线中央，右侧仍用原图的麦克风立绘。 */
+body:has(> .nou-header) .single:not(.account-page) .panel {
+  background:
+    linear-gradient(90deg, #f6efff88, #fffdfdec 18% 82%, #f6efff88),
+    var(--weave) center/88px,
+    #fffafd;
+}
+body:has(> .nou-header) .single .section-title {
+  background:
+    url("/nou/songs.webp") 100% 100% / auto 98% no-repeat,
+    linear-gradient(90deg, #170c40af, #20144720 44%, transparent 60%),
+    var(--stage) center 53% / cover no-repeat,
+    #352669;
+  min-height: clamp(300px, 31vw, 605px);
+  align-items: center;
+  position: relative;
+  box-shadow: inset 0 -2px #f5d5a8;
+}
+body:has(> .nou-header) .single .section-title h1 {
+  text-align: left;
+  letter-spacing: 0.05em;
+  margin: 0;
+  font-size: clamp(5.5rem, 11.2vw, 12rem);
+  line-height: 1.13;
+  text-shadow:
+    0 4px 24px #2b124580,
+    0 2px 5px #22083044;
+}
+body:has(> .nou-header) .single .section-title h1::before,
+body:has(> .nou-header) .gh-head small {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: 700 clamp(0.875rem, 1.2vw, 1.125rem)/1.4 var(--sans);
+  letter-spacing: 0.24em;
+  color: #ffecb5;
+  padding: 0;
+  border: 0;
+  margin: 0 0 12px 0.15em;
+}
+body:has(> .nou-header) .single .section-title h1::before {
+  --line: clamp(3rem, 7vw, 7.5rem);
+  content: "SONG BOOK";
+  content: "SONG BOOK" / "";
+  width: fit-content;
+  padding-right: calc(var(--line) + 14px);
+  background: linear-gradient(90deg, #fcdfa7, transparent) 100% 50% / var(--line) 1px no-repeat;
+  text-shadow: none;
+}
+body:has(> .nou-header) .gh-head small::after {
+  content: "";
+  display: inline-block;
+  width: clamp(3rem, 7vw, 7.5rem);
+  height: 1px;
+  background: linear-gradient(90deg, #fcdfa7, transparent);
+}
+body:has(> .nou-header) .song-tools .search {
+  border: 1px solid #c8bce9;
+  border-radius: 16px;
+  background: white;
+  padding-inline: 18px;
+  box-shadow: 0 4px 10px #19113305;
+}
+body:has(> .nou-header) .song-tools .song-order {
+  border: 1px solid #cec0eb;
+  border-radius: 14px;
+  color: var(--nou-ink);
+  padding-inline-start: 16px;
+  background-color: #f4edff;
+}
+body:has(> .nou-header) .song-tools .draw {
+  background: var(--amethyst);
+  color: white;
+}
+body:has(> .nou-header) .song-tools .draw:hover:not(:disabled) {
+  background: #382373;
+}
+body:has(> .nou-header) .picked {
+  background: var(--ivory);
+  border-radius: 20px;
+}
+body:has(> .nou-header) .panel .song {
+  border-top: 1px solid #cfc2ec;
+  padding: 10px 12px;
+  margin-inline: -10px;
+}
+body:has(> .nou-header) .panel .song:hover {
+  border-radius: 14px;
+  box-shadow: none;
+}
+body:has(> .nou-header) .panel .song .cover {
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 4px #d5c3ea,
+    0 4px 10px #34246722;
+}
+body:has(> .nou-header) .song strong {
+  font-size: clamp(1.125rem, 1.58vw, 1.5rem);
+}
+body:has(> .nou-header) .song .tag {
+  background: #e8e0ff80;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  border-radius: 8px;
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+body:has(> .nou-header) .song:hover .tag {
+  background: #412c7570;
+}
+body:has(> .nou-header) .pager {
+  border-top: 1px solid #bba4db;
+}
+body:has(> .nou-header) .pager[hidden] {
+  display: none;
+}
+body:has(> .nou-header) .pager button {
+  font-size: 1.0625rem;
+}
+@media (max-width: 1000px) {
+  body:has(> .nou-header) .single .section-title {
+    background-size:
+      auto 91%,
+      auto,
+      cover;
+    min-height: 30vw;
+  }
+}
+@media (max-width: 760px) {
+  body:has(> .nou-header) .single .section-title {
+    min-height: clamp(205px, 45vw, 305px);
+    background-position:
+      calc(100% + 8vw) bottom,
+      center,
+      center;
+    background-size:
+      auto min(100%, 52vw),
+      auto,
+      cover;
+  }
+  body:has(> .nou-header) .single .section-title h1 {
+    font-size: min(17vw, 6.625rem);
+  }
+  body:has(> .nou-header) .single .section-title h1::before {
+    --line: 26px;
+    font-size: 0.8125rem;
+    letter-spacing: 0.17em;
+    white-space: nowrap;
+  }
+  body:has(> .nou-header) .panel .song {
+    gap: 12px;
+  }
+  body:has(> .nou-header) .panel .song .cover {
+    height: 50px;
+    width: 50px;
+  }
+  body:has(> .nou-header) .panel .song .tag {
+    padding-inline: 6px;
+  }
+  body:has(> .nou-header) .song-tools .draw {
+    padding-inline: 4px;
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+  body:has(> .nou-header) .song-tools .song-order {
+    padding-inline-start: 10px;
+  }
+  body:has(> .nou-header) .song-tools .search {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 395px) {
+  body:has(> .nou-header) .pager span:first-child {
+    width: 100%;
+    margin-bottom: 6px;
+    text-align: center;
+  }
+}
+/* 星夜街机厅 */
+body:has(.gh) > .nou-header {
+  box-shadow: none;
+}
+body:has(> .nou-header):has(.gh) {
+  background: #171237;
+}
+body:has(> .nou-header) .gh {
+  padding-top: 0;
+  background:
+    linear-gradient(#1d134800 0, #150f33ae 580px, #1c1341cc),
+    var(--stars) 10% 42px/540px auto,
+    #1a1641;
+}
+body:has(> .nou-header) .gh-head {
+  align-items: center;
+  margin: 0 calc(-1 * var(--nou-gutter)) clamp(18px, 2.5vw, 42px);
+  min-height: clamp(278px, 26vw, 460px);
+  padding: 48px var(--nou-gutter) 40px;
+  position: relative;
+  background:
+    linear-gradient(to top, #19153f, transparent 28%),
+    linear-gradient(92deg, #120c38c9, #170d4250 38%, #190b3d16 76%, #180e3d3d),
+    var(--arcade) center 37% / cover no-repeat;
+}
+body:has(> .nou-header) .gh h1 {
+  font-size: clamp(3.5rem, 7.2vw, 8rem);
+  letter-spacing: 0.02em;
+  text-shadow:
+    0 4px 0 #633baa,
+    0 0 16px #420c97,
+    0 8px 16px #0b012e;
+}
+body:has(> .nou-header) .gh-head > .gh-actions {
+  align-self: flex-end;
+}
+body:has(> .nou-header) .gh-head > .gh-actions::before {
+  right: 8px;
+  filter: drop-shadow(0 2px 6px #130a3a70);
+}
+body:has(> .nou-header) .gh :is(button, a) {
+  border-radius: 12px;
+  border-width: 1px;
+  border-color: #ad99e8;
+}
+body:has(> .nou-header) .gh .gh-actions a:not(.gh-primary) {
+  background: #27204fdb;
+}
+body:has(> .nou-header) .gh .gh-actions a:not(.gh-primary):hover {
+  background: white;
+}
+body:has(> .nou-header) .gh .gh-primary {
+  background: var(--ivory);
+  border-color: #ffe5a2;
+}
+body:has(> .nou-header) .gh .gh-primary:hover {
+  background: white;
+}
+body:has(> .nou-header) .gh .gh-sort {
+  gap: 4px;
+  background: #0e0d2fba;
+  border: 1px solid #8774bb96;
+  border-radius: 14px;
+  padding: 4px;
+}
+body:has(> .nou-header) .gh .gh-sort button {
+  border: 0;
+  border-radius: 10px;
+  min-height: 40px;
+  margin-left: 0;
+}
+body:has(> .nou-header) .gh .gh-sort button[aria-pressed="true"] {
+  background: #7057c3;
+  color: white;
+}
+body:has(> .nou-header) .gh nav > button[aria-pressed]:only-of-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: #fff;
+  font: 900 1.65rem/1.3 var(--nou-song);
+  cursor: default;
+}
+body:has(> .nou-header) .gh nav > button[aria-pressed]:only-of-type::before {
+  content: "";
+  height: 42px;
+  width: 52px;
+  background: var(--pad) center/contain no-repeat;
+}
+body:has(> .nou-header) .gh-grid {
+  gap: clamp(20px, 2.2vw, 38px);
+  margin-top: 22px;
+}
+body:has(> .nou-header) .gh-card {
+  border: 1px solid #9281e04f;
+  border-radius: 20px;
+  overflow: hidden;
+  background: linear-gradient(130deg, #39276adc, #241d4f);
+  box-shadow: 0 9px 22px #0e0c282e;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+body:has(> .nou-header) .gh-card:focus-within,
+body:has(> .nou-header) .gh-card:hover {
+  border-color: #c4afffea;
+  box-shadow: 0 8px 32px #7651d44d;
+}
+body:has(> .nou-header) .gh-body {
+  padding: 18px 20px 20px;
+}
+body:has(> .nou-header) .gh-card h2 {
+  font-size: clamp(1.28rem, 1.66vw, 1.65rem);
+}
+body:has(> .nou-header) .gh-cover span {
+  background: #191639db;
+  color: #fff;
+  border-radius: 0 12px 0 0;
+  padding: 5px 11px;
+}
+body:has(> .nou-header) .gh-body p {
+  flex: 1;
+  color: #eee9ff;
+  line-height: 1.6;
+}
+body:has(> .nou-header) .gh-body .gh-actions .gh-primary {
+  flex: 1;
+}
+body:has(> .nou-header) .gh-activity {
+  border-color: #a995d542;
+}
+body:has(> .nou-header) .gh .gh-like {
+  background: #9070d137;
+}
+@media (min-width: 1000px) and (max-width: 1199px) {
+  body:has(> .nou-header) .gh h1 {
+    font-size: 6.9vw;
+  }
+}
+@media (max-width: 999px) {
+  body:has(> .nou-header) .gh-head {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 32px;
+    min-height: 300px;
+  }
+  body:has(> .nou-header) .gh-head > .gh-actions {
+    align-self: flex-start;
+  }
+  body:has(> .nou-header) .gh h1 {
+    font-size: clamp(2.2rem, 9.5vw, 5rem);
+  }
+  body:has(> .nou-header) .gh-head {
+    background-position:
+      center,
+      center,
+      43% 35%;
+  }
+}
+@media (max-width: 540px) {
+  body:has(> .nou-header) .gh-head {
+    min-height: 246px;
+    padding-block: 40px 24px;
+    gap: 32px;
+  }
+  body:has(> .nou-header) .gh h1 {
+    font-size: 12.5vw;
+  }
+  body:has(> .nou-header) .gh-head .gh-actions a {
+    padding-inline: 6px;
+    font-size: 0.925rem;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  body:has(> .nou-header) .gh nav > button[aria-pressed]:only-of-type {
+    font-size: 1.16rem;
+    gap: 4px;
+  }
+  body:has(> .nou-header) .gh nav > button[aria-pressed]:only-of-type::before {
+    width: 34px;
+  }
+  body:has(> .nou-header) .gh .gh-sort button {
+    padding-inline: 10px;
+    font-size: 0.9rem;
+    gap: 4px;
+  }
+  body:has(> .nou-header) .gh-body {
+    padding: 16px;
+  }
+  body:has(> .nou-header) .gh-body a,
+  body:has(> .nou-header) .gh-body button {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 370px) {
+  body:has(> .nou-header) .gh nav > button[aria-pressed]:only-of-type::before {
+    display: none;
+  }
+  body:has(> .nou-header) .gh .gh-sort button {
+    padding-inline: 9px;
+  }
+}
+
+/* 开发指南：像素工坊。将小花浓从代码下载按钮后移到目录边。 */
+body:has(> .nou-header) [class*="guide-module"][class*="__hero"] {
+  background:
+    linear-gradient(90deg, #151032ed 3%, #151139c9 35%, #180d3560 60%, transparent 75%),
+    var(--studio) center 54% / cover no-repeat,
+    #161338;
+  padding-block: clamp(42px, 5.4vw, 108px);
+}
+body:has(> .nou-header) [class*="guide-module"][class*="__hero"] h1 {
+  font-size: clamp(2rem, 6vw, 6.25rem);
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+body:has(> .nou-header) [class*="guide-module"][class*="__hero"] p {
+  line-height: 1.8;
+  max-width: min(56%, 36em);
+  text-shadow: 0 2px 4px #160c31;
+}
+body:has(> .nou-header) [class*="guide-module"][class*="__actions"] a {
+  border: 1px solid #fff4d577;
+}
+body:has(> .nou-header) [class*="guide-module"][class*="__layout"] {
+  background:
+    linear-gradient(90deg, #fffaff77, #fffdffda 20% 82%, #f5eaff50),
+    var(--weave) center/98px,
+    #faf7ff;
+}
+body:has(> .nou-header) [class*="guide-module"][class*="__article"] {
+  background: transparent;
+}
+body:has(> .nou-header) [class*="guide-module"][class*="__article"] h2:not(:first-child) {
+  border-top: 1px solid #c6b2e3;
+}
+body:has(> .nou-header) [class*="guide-module"][class*="__sample"] {
+  border-radius: 15px;
+}
+body:has(> .nou-header) [class*="guide-module"][class*="__sample"] button {
+  border-radius: 10px;
+}
+@media (min-width: 821px) {
+  body:has(> .nou-header) [class*="guide-module"][class*="__contents"] {
+    background: transparent;
+  }
+  body:has(> .nou-header) [class*="guide-module"][class*="__chapters"] a {
+    border-radius: 10px;
+  }
+  body:has(> .nou-header) [class*="guide-module"][class*="__contents"] > strong::after {
+    content: "";
+    display: block;
+    width: 4.1rem;
+    aspect-ratio: 760/661;
+    background: url("/nou/guide.webp") center/contain no-repeat;
+  }
+}
+@media (max-width: 820px) {
+  body:has(> .nou-header) [class*="guide-module"][class*="__hero"] h1 {
+    font-size: 7.2vw;
+  }
+  body:has(> .nou-header) [class*="guide-module"][class*="__hero"] p {
+    max-width: 68%;
+  }
+}
+@media (max-width: 580px) {
+  body:has(> .nou-header) [class*="guide-module"][class*="__hero"] {
+    padding-block: clamp(122px, 35vw, 204px) 32px;
+    background:
+      linear-gradient(0deg, #151136 11%, #191239d4 51%, transparent 76%),
+      var(--studio) 100% 34%/100% auto no-repeat,
+      #141334;
+    background-position:
+      center,
+      right top;
+  }
+  body:has(> .nou-header) [class*="guide-module"][class*="__hero"] h1 {
+    max-width: none;
+    font-size: 10.2vw;
+    margin: 4px 0 14px;
+  }
+  body:has(> .nou-header) [class*="guide-module"][class*="__hero"] p {
+    max-width: none;
+    font-size: 1rem;
+    line-height: 1.65;
+  }
+  body:has(> .nou-header) [class*="guide-module"][class*="__actions"] a {
+    flex: 1;
+    justify-content: center;
+    padding: 0 4px;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+  body:has(> .nou-header) [class*="guide-module"][class*="__actions"] a svg {
+    display: none;
+  }
+  body:has(> .nou-header) [class*="guide-module"][class*="__trail"] :is(a, span) {
+    font-size: 0.9rem;
+  }
+}
+body:has(> .nou-header):has(.account-page) > main {
+  background:
+    linear-gradient(180deg, #604ba118, #9273bb33),
+    var(--glass) 50% 50% / cover no-repeat,
+    #efebff;
+}
+body:has(> .nou-header) .account-page .panel {
+  background: #fffdfffa;
+  border-radius: 30px;
+  box-shadow:
+    0 16px 60px #4f2d9252,
+    inset 0 0 0 7px #fffdfc,
+    inset 0 0 0 8px #e0c298;
+}
+body:has(> .nou-header) .account-portrait {
+  filter: drop-shadow(0 -4px 12px #6135ad35);
+  margin-bottom: 27px;
+}
+body:has(> .nou-header) .account-page h1 {
+  font-size: clamp(2.125rem, 5.75vw, 3rem);
+}
+body:has(> .nou-header) .auth-tabs {
+  border-radius: 14px;
+  padding: 4px;
+}
+body:has(> .nou-header) .auth-tabs button {
+  border-radius: 11px;
+  min-height: 44px;
+}
+body:has(> .nou-header) .auth-form input {
+  border: 1px solid #c1b6dd;
+  background: #faf8ff;
+  border-radius: 12px;
+}
+body:has(> .nou-header) .auth-form .button {
+  background: var(--amethyst);
+  color: #fff;
+}
+body:has(> .nou-header) .auth-form p[role="status"] {
+  font-size: 0.9375rem;
+  color: #624c85;
+  line-height: 1.7;
+}
+body:has(> .nou-header) .auth-form p[role="status"] a {
+  text-decoration: underline;
+}
+body:has(> .nou-header) .code-line button {
+  border-radius: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nou-breeze,
+  .nou-strand,
+  .nou-strand[data-leaving],
+  .nou-tag {
+    animation: none;
+  }
+  .nou-breeze {
+    display: none;
+  }
+  .nou .nou-sing li,
+  .nou .nou-noren li,
+  .nou .nou-strand::after,
+  .nou-button,
+  body:has(> .nou-header) .gh-card {
+    transition: none;
+  }
+  .nou .nou-noren li:hover {
+    transform: none;
+  }
+}
+
+/* 小屏画廊与矮屏设备 */
+.look-switch {
+  display: none;
+}
+@media (max-width: 560px) {
+  .nou .nou-looks ul {
+    padding-bottom: 0;
+  }
+  .look-switch {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 3px 0 16px;
+  }
+  .look-switch button {
+    width: 42px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+  }
+  .look-switch button::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    background: #fffdf8;
+    border: 1px solid #6a4d99;
+    transform: rotate(45deg);
+    border-radius: 45% 12%;
+    box-shadow: 0 1px 5px #25104d29;
+  }
+  .look-switch button[aria-pressed="true"]::before {
+    background: #7048b8;
+    border: 2px solid #fff4cb;
+    width: 16px;
+    height: 16px;
+    box-shadow: 0 0 0 1px #6545a4;
+  }
+  .nou-looks li > img {
+    height: min(116vw, 64svh);
+  }
+}
+@media (max-width: 760px) and (max-height: 740px) {
+  .nou-hero {
+    height: clamp(514px, 100svh - 52px, 688px);
+    --soil: 128px;
+  }
+}
+@media (min-width: 761px) and (max-height: 660px) {
+  .nou-hero {
+    height: clamp(504px, 100svh - 64px, 596px);
+    --soil: 88px;
+  }
+}
+@media (max-width: 340px) {
+  body > .nou-header .top {
+    padding: 0 9px;
+    gap: 4px;
+  }
+  body > .nou-header .brand {
+    font-size: 1.25rem;
+  }
+  .nou-soil .nou-button {
+    font-size: 0.83rem;
+  }
+  .nou-greeting {
+    font-size: 4.35cqw;
+  }
+  .nou-hours dl {
+    column-gap: 12px;
+  }
+}
+.nou-hero .nou-strand small {
+  text-shadow:
+    0 1px 3px #140835,
+    0 0 6px #190a42,
+    0 0 10px #1f0f4c;
+}
+.nou-hero .nou-soil .nou-hint {
+  line-height: 1.45;
+}
+
+/* 九枚主题曲图，按歌单原顺序循环使用。 */
+body:has(> .nou-header) .single .panel .cover {
+  background-image: url("/nou/garden/song-art.webp");
+  background-size: 300% 300%;
+  background-position: var(--col, 0%) var(--row, 0%);
+  background-repeat: no-repeat;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px white,
+    0 0 0 4px #d9c4e7,
+    0 6px 12px #30155525;
+}
+body:has(> .nou-header) .song .cover {
+  transition: transform 0.28s ease;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  body:has(> .nou-header) .song:hover .cover {
+    transform: rotate(-9deg);
+  }
+}
+
+/* 登录后才有的界面：资料页、投稿表单和各种弹层，跟着用圆角和紫晶按钮 */
+body:has(> .nou-header) :is(.auth-form, .profile-form) .button {
+  border-radius: 14px;
+  background: var(--amethyst);
+  color: #fff;
+}
+body:has(> .nou-header) :is(.auth-form, .profile-form) .button:hover:not(:disabled) {
+  background: #382373;
+}
+body:has(> .nou-header) .profile-form > input {
+  border: 1px solid #c1b6dd;
+  border-radius: 12px;
+  background: #faf8ff;
+}
+body:has(> .nou-header) :is(.photo-picker, .registration-fallback) {
+  border-radius: 12px;
+}
+body:has(> .nou-header) :is(.gh-form, .gh-sheet, dialog) {
+  border-radius: 20px;
+}
+body:has(> .nou-header) .gh-form :is(input:not([type="checkbox"], [type="file"]), textarea) {
+  border-radius: 10px;
+}
+body:has(> .nou-header) .gh .gh-form .gh-primary {
+  background: var(--ivory);
+}

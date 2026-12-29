@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 48 64" fill="none">
+ <defs>
+  <linearGradient id="p" x1=".25" x2=".58" y2="1"><stop stop-color="#fffef7"/><stop offset=".4" stop-color="#f0ddff"/><stop offset=".76" stop-color="#c3acff"/><stop offset="1" stop-color="#8871cd"/></linearGradient>
+  <linearGradient id="drop" x2=".9" y2=".8"><stop stop-color="#fff"/><stop offset=".5" stop-color="#ffe3be"/><stop offset="1" stop-color="#ffb16b"/></linearGradient>
+  <g id="petal"><path d="M24 30Q8 20 17 12Q20 9 24 12C30 7 38 18 28 26Z" fill="url(#p)" stroke="#ffeda9" stroke-width="1.2"/><path d="M24 28L20 17 25 22 28 16 27 24Z" fill="#fff" opacity=".58"/></g>
+ </defs>
+ <path d="M24 0V52" stroke="#ffe9a2" stroke-width="2"/>
+ <path d="M24 5L30 11 24 17 18 11Z" fill="url(#drop)"/>
+ <g><use xlink:href="#petal"/><use xlink:href="#petal" transform="rotate(72 24 30)"/><use xlink:href="#petal" transform="rotate(144 24 30)"/><use xlink:href="#petal" transform="rotate(216 24 30)"/><use xlink:href="#petal" transform="rotate(288 24 30)"/></g>
+ <circle cx="24" cy="30" r="5.5" fill="#f4b761" stroke="#fff2ac" stroke-width="2"/><circle cx="23" cy="28" r="2.4" fill="#fff"/>
+ <path d="M24 48L29 55 24 63 19 55Z" stroke="#ffefc3" fill="url(#drop)"/>
+</svg>

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { site } from "../lib/content";
+import { looks, site } from "../lib/content";
 
 const liveUrl = "https://live.bilibili.com/21345204";
 
@@ -130,6 +130,27 @@ test("系统设为减少动态效果时，花架直接换页，浇水直接出�
   expect(await moving()).toBe(0);
 });
 
+test("手机上的四身衣服一次看一身，点小花或滑动切换", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const dots = page.getByRole("group", { name: "选择服装" }).getByRole("button");
+  await expect(dots).toHaveCount(looks.length);
+  await expect(dots.first()).toHaveAttribute("aria-pressed", "true");
+  const last = page.locator(".nou-looks li").last();
+  await expect(last).not.toBeInViewport({ ratio: 0.5 });
+  await dots.last().click();
+  await expect(last).toBeInViewport({ ratio: 0.5 });
+  await expect(dots.last()).toHaveAttribute("aria-pressed", "true");
+  await expect(dots.first()).toHaveAttribute("aria-pressed", "false");
+
+  // 用手指滑回去，小花跟着变。
+  await page.locator(".nou-looks ul").evaluate(rail => rail.scrollTo({ left: 0, behavior: "instant" }));
+  await expect(dots.first()).toHaveAttribute("aria-pressed", "true");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(dots.first()).toBeHidden();
+  for (const look of await page.locator(".nou-looks li").all()) await expect(look).toBeVisible();
+});
+
 for (const [time, status, day] of [
   ["2026-12-28T20:00:00+08:00", "今天周一，小树定休。明天下午两点再来。", "周一"],
   ["2026-12-29T09:30:00+08:00", "今天周二，平时下午两点开播。", "周二"],
@@ -171,15 +192,15 @@ test("首页列出最热门的五款小游戏，读取失败时保留大厅入�
   await expect(page.getByRole("link", { name: "去大厅看全部" })).toHaveAttribute("href", "/games");
 });
 
-test("用户页共用花架页头，当前页只把字高亮", async ({ page }) => {
+test("用户页共用夜色页头，当前页的字变成灯火色并带下划线", async ({ page }) => {
   for (const [path, current] of [["/", "首页"], ["/songs", "歌单"], ["/games", "小游戏"], ["/about"], ["/account"]]) {
     await page.goto(path);
-    await expect(page.locator(".site-header"), path).toHaveCSS("background-color", "rgb(37, 16, 77)");
+    await expect(page.locator(".site-header"), path).toHaveCSS("background-color", "rgb(25, 22, 65)");
     const active = page.locator(".site-header nav a[aria-current]");
     await expect(active).toHaveText(current ? [current] : []);
     if (!current) continue;
-    await expect(active).toHaveCSS("color", "rgb(222, 242, 94)");
-    expect(await active.evaluate(link => getComputedStyle(link, "::after").content)).toBe("none");
+    await expect(active).toHaveCSS("color", "rgb(255, 240, 180)");
+    expect(await active.evaluate(link => getComputedStyle(link, "::after").content)).toBe('""');
   }
 });
 
@@ -303,7 +324,7 @@ test("歌单读取失败时，首页和歌单页都能重试", async ({ page }) 
   await expect(page.locator(".nou-live")).toHaveAttribute("href", liveUrl);
   await page.unroute(url);
   await page.getByRole("button", { name: "重新加载" }).click();
-  await expect(page.getByRole("button", { name: "点歌 樱花草，Sweety" })).toBeVisible();
+  await expect(page.locator(".nou-strand").first()).toBeVisible();
   await expect(page.getByText("歌单没有读到。")).toHaveCount(0);
 
   await fail();

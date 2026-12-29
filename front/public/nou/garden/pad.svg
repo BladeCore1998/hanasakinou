@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="128" height="110" viewBox="0 0 128 110" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="shell" x1=".1" y1="0" x2=".35" y2="1">
+      <stop stop-color="#fffaf0"/><stop offset=".63" stop-color="#fff1d8"/><stop offset="1" stop-color="#ffdec5"/>
+    </linearGradient>
+    <linearGradient id="grip" x2=".65" y2="1">
+      <stop stop-color="#9a82e3"/><stop offset=".52" stop-color="#6b4db9"/><stop offset="1" stop-color="#382264"/>
+    </linearGradient>
+    <linearGradient id="mint" x2=".25" y2="1">
+      <stop stop-color="#e9ff9d"/><stop offset=".58" stop-color="#a5efc3"/><stop offset="1" stop-color="#72c5ad"/>
+    </linearGradient>
+    <path id="shape" d="M12 75Q13 60 21 41Q28 24 46 28Q66 32 83 28Q102 24 109 44Q117 66 117 78C117 94 104 97 95 88L81 74Q64 70 47 74L34 88C24 98 10 92 12 75Z"/>
+    <path id="star" d="M0-9Q1-2 7 0Q1 2 0 9Q-1 2-7 0Q-1-2 0-9Z" fill="#ffe38b" stroke="#d48d56" stroke-width="1.4"/>
+    <g id="button">
+      <circle cy="1" r="5.7" stroke="#432555" stroke-width="2.1"/>
+      <path d="M-2-1L-1-2" stroke="#fff" stroke-width="2.5"/>
+    </g>
+  </defs>
+  <g transform="translate(4 2) scale(.91) rotate(-7 64 60)" stroke="#432555" stroke-width="3">
+    <path d="M27 38V29Q27 23 35 23H44Q50 23 50 33M78 32Q78 23 84 23H94Q102 23 102 30V38" fill="url(#mint)"/>
+    <use xlink:href="#shape" transform="translate(0 4)" stroke="#fff7ea" stroke-width="6"/>
+    <use xlink:href="#shape" transform="translate(0 4)" fill="#a886d9"/>
+    <use xlink:href="#shape" fill="url(#grip)"/>
+    <path d="M17 71Q18 64 22 52M105 50Q110 62 111 71" stroke="#caadff" stroke-width="2.5"/>
+    <path d="M39 30C48 30 57 34 65 34C74 34 81 29 91 30A20 20 0 0 1 92 70C81 71 79 66 65 66C49 66 50 70 38 70A20 20 0 0 1 39 30Z" fill="url(#shell)" stroke-width="2.6"/>
+    <path d="M26 42Q32 32 43 35M98 38L100 40" stroke="#fff" stroke-width="3"/>
+    <path d="M34 45V39Q34 37 36 37H42Q44 37 44 39V45H50Q52 45 52 47V53Q52 55 50 55H44V61Q44 63 42 63H36Q34 63 34 61V55H28Q26 55 26 53V47Q26 45 28 45Z" fill="url(#mint)" stroke-width="2.8"/>
+    <path d="M38 41V47M30 49H33" stroke="#fffed1" stroke-width="2"/>
+    <use xlink:href="#button" x="90" y="39" fill="#c6a1f5"/>
+    <use xlink:href="#button" x="80" y="49" fill="#a0ebbc"/>
+    <use xlink:href="#button" x="100" y="49" fill="#ffb4b8"/>
+    <use xlink:href="#button" x="90" y="59" fill="#ffdc79"/>
+    <path d="M60 58H69" stroke-width="6.5"/>
+    <path d="M60 57.5H69" stroke="#dff367" stroke-width="2.8"/>
+    <path d="M64 50Q53 43 59 40Q62 38 64 42Q67 38 70 40Q75 44 64 50Z" fill="#ad80dc" stroke="none"/>
+    <g stroke-width="2">
+      <path d="M57 26Q40 27 39 12Q55 12 57 26ZM62 28Q65 12 81 17Q78 29 62 28Z" fill="#b7eabe" stroke="#537974"/>
+      <path d="M56 26L46 18M66 26L74 21" stroke="#78b799"/>
+      <path d="M56 17C55 6 70 8 67 18C77 14 80 29 68 27C76 35 64 41 61 32C56 42 44 32 52 27C41 27 47 11 56 17Z" fill="#d2baff" stroke="#754c9f" stroke-width="2.5"/>
+      <circle cx="60.5" cy="23.5" r="3.2" fill="#fff7cb" stroke="none"/>
+      <path d="M54 21L55 22M62 17L62 18M68 22L67 23M64 30L63 29M56 29L57 28" stroke="#fff1de"/>
+    </g>
+  </g>
+  <use xlink:href="#star" x="13" y="31"/>
+  <use xlink:href="#star" x="114" y="12"/>
+  <use xlink:href="#star" transform="translate(89 96) scale(.8)"/>
+  <circle cx="25" cy="14" r="3" fill="#ffdc8c" stroke="#cf865a" stroke-width="1.25"/>
+  <circle cx="117" cy="91" r="2.6" fill="#bca0ff" stroke="#e8d5ff"/>
+</svg>

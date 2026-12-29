@@ -1,6 +1,6 @@
 import type { Song } from "@/services/api";
 
-// 首页的紫藤架：歌名竖着垂下来，绕开人物，可以翻页、点歌、浇水抽歌。
+// 首页的紫藤架：歌名竖着垂在立绘左边，绕开她抬起的手，可以翻页、点歌、浇水抽歌。
 // 花串的位置和摆动由这里直接写进 DOM，不经过 React 渲染。
 
 /** cut 是歌名收短到第几档，见 LIMITS */
@@ -52,6 +52,9 @@ function clip(text: string, limit: number) {
   const end = chars.findIndex(c => (width += isLatin(c) ? 0.5 : 1) > limit);
   return end < 0 ? text : chars.slice(0, end).join("").trimEnd() + "…";
 }
+/** 一架上从左到右每串的长短和起点，占可用高度的几成 */
+const FILL = [0.91, 0.84, 0.94, 0.8, 1, 0.84, 0.96, 0.85, 0.91];
+const DROP = [0.22, 0.14, 0.22, 0.105, 0.245, 0.165, 0.2, 0.145, 0.215];
 const titleOf = (song: Song, cut: number) => clip(song.title, LIMITS[cut][0]);
 const artistOf = ({ artist }: Song, cut: number) => clip(artist.split(/\s*[/&(（]/)[0].trim() || artist, LIMITS[cut][1]);
 const requestLine = (song: Song) => "点歌 " + song.title + " - " + song.artist;
@@ -85,8 +88,8 @@ function lengthOf(song: Song, cut: number, size: number) {
   const title = isLatin(text)
     ? size * 0.8 * widthOf(text)
     : chars.reduce((sum, _, i) => sum + size * taper(chars.length, i) * 1.06, 0);
-  const artist = artistOf(song, cut); // 字距 0.06em
-  return title + size * 0.3 + (widthOf(artist) + artist.length * 0.07) * artistSize(size);
+  const artist = artistOf(song, cut); // 字距 0.06em，和歌名隔 0.72em
+  return title + (0.72 + widthOf(artist) + artist.length * 0.07) * artistSize(size);
 }
 
 function makeStrand(spec: Spec, delay: number): Strand {
@@ -129,7 +132,7 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
   const turner = $(".nou-turn"), count = $(".nou-turn b"), told = $(".nou-turn .nou-sr"), nextButton = $<HTMLButtonElement>(".nou-next");
   const still = matchMedia("(prefers-reduced-motion: reduce)");
 
-  let alive = true, received = 0, frame = 0, builtWidth = 0, picked = "", pouring = false;
+  let alive = true, received = 0, frame = 0, builtWidth = 0, builtHeight = 0, picked = "", pouring = false;
   let songs: Song[] = [], sky = SKY;
   // 所有歌分成几架，每架挂十来串。pages 只记位置，翻到哪架才挂哪架。
   let pages: Spec[][] = [], page = 0, sheet: Sheet | null = null, leaving: Sheet[] = [];
@@ -140,6 +143,16 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
     target.addEventListener(type, listener as EventListener, options);
     stops.push(() => target.removeEventListener(type, listener as EventListener, options));
   }
+
+  // ---------- 花瓣和萤火 ----------
+  const dice = seeded(523);
+  $(".nou-breeze").replaceChildren(...Array.from({ length: 19 }, (_, i) => {
+    const mote = document.createElement("i");
+    if (i % 3 === 0) mote.className = "blossom";
+    mote.style.cssText = `left:${(dice() * 100).toFixed(1)}%;top:${(dice() * 92).toFixed(1)}%;--wind:${(dice() * 40 + 12).toFixed(0)}px;`
+      + `--time:${(8 + dice() * 10).toFixed(1)}s;--start:-${(dice() * 16).toFixed(2)}s`;
+    return mote;
+  }));
 
   // ---------- 排版 ----------
   /** 每天洗一次牌。长、中、短歌名均匀错开，每一架都有长有短。 */
@@ -154,71 +167,80 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
       .map(({ song }) => song);
   }
 
-  /** 把整张歌单排成一架一架：从左挂到右，长度绕开人物，每首都挂到。 */
+  /** 把整张歌单排成一架一架：挂在立绘左边，窄屏挂满一行，长度绕开人物，每首都挂到。 */
   function plan() {
     const box = hero.getBoundingClientRect(), body = figure.getBoundingClientRect();
-    const width = box.width, floor = soil.getBoundingClientRect().top - box.top;
-    const narrow = width < 700, base = narrow ? 26 : clamp(30, width * 0.0245, 42);
+    const width = box.width, floor = soil.getBoundingClientRect().top - box.top, narrow = width <= 760;
+    const base = narrow ? clamp(24, width * 0.061, 31) : clamp(29, width * 0.027, 46);
     const rand = seeded(today() * 7919 + 11), all = shuffled(rand);
-    /** 这一段横向位置往下最多能挂多长 */
-    const roomAt = (from: number, to: number) => {
+    /** 以 x 为中心、宽 wide 的一串最多能挂多长 */
+    const roomAt = (x: number, wide: number) => {
+      const column = (px: number) => Math.floor(((px + box.left - body.left) * sky.length) / body.width);
       let y = floor;
-      for (let x = from; x <= to; x += 6) {
-        const u = (x + box.left - body.left) / body.width;
-        if (u >= 0 && u < 1) y = Math.min(y, body.top - box.top + sky[Math.floor(u * sky.length)] * body.height);
+      for (let i = Math.max(0, column(x - wide / 2 - 4)); i <= Math.min(sky.length - 1, column(x + wide / 2 + 4)); i++) {
+        y = Math.min(y, body.top - box.top + sky[i] * body.height);
       }
-      return Math.min(y - (narrow ? 12 : 22), floor * 0.8);
+      return Math.min(y - (narrow ? 14 : 22), floor * (narrow ? 0.81 : 0.685));
     };
-    const slotOf = (size: number) => Math.max(size * 1.18, narrow ? 46 : 44);
-    const waiting = [...all]; // 还没挂上去的歌
-    let short = 0; // 剩下的歌收短到第几档
+
+    // 先定下每架挂几串、挂在哪里，长短错开
+    const margin = narrow ? Math.max(28, width * 0.09) : width * 0.065;
+    const end = narrow ? width - margin
+      : clamp(width * 0.6, body.left - box.left + body.width * 0.54, width * 0.65) - width * 0.025;
+    const columns = narrow ? clamp(4, Math.floor((end - margin) / 58) + 1, 7) : clamp(5, Math.round(width / 181), 9);
+    const gap = (end - margin) / (columns - 1), lead = narrow ? 26 : 36;
+    const slots = Array.from({ length: columns }, (_, i) => {
+      const x = margin + gap * i;
+      return { x, room: roomAt(x, Math.max(44, base * 1.4)), fill: FILL[i], drop: DROP[i] };
+    }).filter(slot => slot.room >= lead + 74);
     builtWidth = width;
+    builtHeight = box.height;
     pages = [];
-    while (waiting.length && short < LIMITS.length) {
-      const specs: Spec[] = [];
-      let x = narrow ? 6 : 20;
-      while (x < width - base) {
+    if (!slots.length) return;
+
+    // 最宽敞的位置也挂不下的歌名先收短
+    const small = Math.max(16, base * 0.62), tallest = Math.max(...slots.map(slot => slot.room)) - lead;
+    const cuts = new Map(all.map(song => {
+      const fits = LIMITS.findIndex((_, cut) => lengthOf(song, cut, small) <= tallest);
+      return [song, fits < 0 ? LIMITS.length - 1 : fits];
+    }));
+    const waiting = [...all]; // 还没挂上去的歌
+    while (waiting.length) {
+      const specs: Spec[] = [], before = waiting.length;
+      for (const { x, room, fill, drop } of slots) {
+        const hang = clamp(lead, (drop + rand() * 0.024) * room, room - 70);
+        const want = Math.max(66, (room - hang) * fill * (0.9 + rand() * 0.09));
+        const ideal = clamp(base * 0.76, base * (room > base * 9 ? 1.15 : 0.98), gap * 0.74);
         // 最后一架挂不满时，从头接着挂
         const pool = waiting.length ? waiting : all.filter(song => !specs.some(spec => spec.song === song));
-        const cut = waiting.length ? short : 0;
-        const guess = roomAt(x, x + base * 1.2);
-        const ideal = base * (guess > base * 11 ? 1.18 + rand() * 0.42 : guess > base * 6.5 ? 0.92 + rand() * 0.3 : 0.76 + rand() * 0.2);
-        const lead = 14 + rand() * rand() * Math.min(guess * 0.34, narrow ? 60 : 150);
-        const want = guess * (0.7 + rand() * 0.3) - lead;
-        // 长歌名用正常字号，短歌名在空处放大，尽量把这一格挂满
-        const wishes = pool
-          .slice(0, narrow ? 13 : 26)
-          .map((song, i) => {
-            const size = clamp(base * 0.76, (want / lengthOf(song, cut, ideal)) * ideal, Math.max(ideal, base * 1.6));
-            const miss = Math.abs(want - lengthOf(song, cut, size)) / want + 0.3 * Math.abs(Math.log(size / ideal)) + i * 0.015;
-            return { song, size, miss };
-          })
-          .sort((a, b) => a.miss - b.miss);
-        let step = base * 0.6;
-        for (const wish of wishes) {
-          const { song } = wish, room = roomAt(x, x + slotOf(wish.size));
-          const size = Math.min(wish.size, (wish.size * (room - 14)) / lengthOf(song, cut, wish.size)), slot = slotOf(size);
-          if (size < base * 0.7 || x + slot > width - (narrow ? 4 : 14)) continue;
-          specs.push({ song, cut, x: x + slot / 2, size, stem: clamp(14, lead, Math.max(14, room - lengthOf(song, cut, size))) });
-          if (waiting.length) waiting.splice(waiting.indexOf(song), 1);
-          step = slot + (narrow ? 2 : 4) + rand() * (narrow ? 2 : 10);
-          break;
-        }
-        x += step;
+        const [best] = pool.slice(0, 18).map((song, i) => {
+          const cut = cuts.get(song)!;
+          let size = clamp(base * 0.71, (ideal * want) / lengthOf(song, cut, ideal), Math.min(ideal * 1.15, gap * 0.74));
+          while (size > small && lengthOf(song, cut, size) > room - lead) size -= 1;
+          const length = lengthOf(song, cut, size);
+          return { song, cut, size, length, miss: Math.abs(want - length) / want + 0.48 * Math.abs(Math.log(size / ideal)) + i * 0.033 };
+        }).filter(one => one.length <= room - lead).sort((one, other) => one.miss - other.miss);
+        if (!best) continue;
+        const { song, cut, size, length } = best;
+        specs.push({ song, cut, x, size, stem: clamp(lead, hang, room - length) });
+        if (waiting.length) waiting.splice(waiting.indexOf(song), 1);
       }
-      if (specs.length) pages.push(specs);
-      else short++;
+      // 屏幕小到一首都挂不下时，把排在最前的一首缩小挂上，保证每首都有位置
+      if (waiting.length === before) {
+        const song = waiting.shift()!, cut = LIMITS.length - 1, slot = slots.find(({ room }) => room - lead === tallest)!;
+        const size = Math.max(9, (small * tallest) / lengthOf(song, cut, small));
+        specs.splice(0, specs.length, { song, cut, x: slot.x, size, stem: lead });
+      }
+      pages.push(specs);
     }
   }
 
-  /** 后面一层只是花影，从两串之间露出来，不能点。 */
+  /** 每串歌名身后垫一片暗影，压住夜空，不能点。 */
   function shadows(strands: Strand[]) {
-    const narrow = builtWidth < 700, rand = seeded(today() * 31 + page * 977 + 5), el = document.createElement("div");
-    for (let i = 0; i < strands.length; i += 2) {
-      const strand = strands[i], x = strand.x + (strands[i + 1] ? strands[i + 1].x - strand.x : strand.size) / 2;
-      const shade = document.createElement("i"), size = (narrow ? 14 : 18) + Math.round(rand() * 8);
-      shade.dataset.title = titleOf(songs[Math.floor(rand() * songs.length)], 0);
-      shade.style.cssText = `left:${(x - size / 2).toFixed(0)}px;padding-top:${(20 + rand() * soil.offsetTop * 0.42).toFixed(0)}px;font-size:${size}px`;
+    const el = document.createElement("div");
+    for (const strand of strands) {
+      const shade = document.createElement("i");
+      shade.style.cssText = `left:${strand.x.toFixed(0)}px;height:${(strand.bottom + 34).toFixed(0)}px`;
       el.append(shade);
     }
     return el;
@@ -460,7 +482,8 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
 
   let timer = 0;
   const resized = new ResizeObserver(() => {
-    if (!songs.length || Math.abs(hero.getBoundingClientRect().width - builtWidth) < 2) return;
+    const { width, height } = hero.getBoundingClientRect();
+    if (!songs.length || (Math.abs(width - builtWidth) < 2 && Math.abs(height - builtHeight) < 2)) return;
     clearTimeout(timer);
     timer = window.setTimeout(build, 160);
   });
