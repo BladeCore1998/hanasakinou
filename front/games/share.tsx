@@ -1,10 +1,9 @@
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Download, Link2, Share2, X } from "lucide-react";
+import { defaultCover } from "@/lib/content";
 import type { Game } from "@/services/games";
 import styles from "./share.module.css";
-
-export const defaultCover="/wisteria/game-cover.webp";
 
 function qqLink(game:Game,url:string) {
   const query=new URLSearchParams({

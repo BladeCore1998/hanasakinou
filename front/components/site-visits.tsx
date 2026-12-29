@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { recordVisit } from "@/services/api";
+import { useSitePath } from "./skin";
 
 export function SiteVisits() {
-  const path = usePathname();
+  const path = useSitePath();
   const params = useSearchParams();
   // A game opens on the hall's route. Sorting and other controls stay on the same page.
   const game = path === "/games" ? params.get("game") || params.get("play") : null;

@@ -85,7 +85,7 @@ test("小游戏分页、切换分类和删除末页最后一条投稿",async({pa
 });
 
 test("缺少游戏封面时展示默认插画，选择和移除自定义封面会更新预览", async ({page})=>{
-  const fallback="/wisteria/game-cover.webp";
+  const fallback="/nou/game-cover.webp";
   const game={id:"a",version:"1",version_number:1,title:"星星",description:"",reason:"",state:"approved",
     created:1,live:true,author_nickname:null,cover_url:null};
   await page.route("**/api/v1/me",route=>route.fulfill({json:{

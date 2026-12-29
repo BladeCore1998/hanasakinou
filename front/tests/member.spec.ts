@@ -134,7 +134,7 @@ test("邮箱注册、改密、重新登录", async ({ page }, info) => {
   test.setTimeout(80000);
   const password = randomBytes(32).toString("hex");
   await page.goto("/about");
-  await expect(page.locator("h1")).toHaveText("花咲浓Official");
+  await expect(page.locator("h1")).toHaveText("关于我");
   await page.screenshot({ path: info.outputPath("about.png"), fullPage: true });
   await page.goto("/account");
   await page.getByRole("button", { name: "邮箱注册" }).click();

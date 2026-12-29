@@ -1,0 +1,93 @@
+# 页面检查：1440×900、1280×720、768×1024、390×844 和减少动态效果
+
+## /
+== 1440x900 ==  ✓ 合格，对比度没法算的文字 41 处
+== 1280x720 ==  ✓ 合格，对比度没法算的文字 41 处
+== 768x1024 ==  ✓ 合格，对比度没法算的文字 41 处
+== 390x844 ==  ✓ 合格，对比度没法算的文字 41 处
+== 减少动态效果 ==  ✓ 静止  无限动画 0，0.9 秒内画面没有变化，透明元素 0
+
+## /songs
+== 1440x900 ==  ✓ 合格，提醒 1 项
+  focus_invisible:
+    - input "搜索歌名或歌手"
+== 1280x720 ==  ✓ 合格，提醒 1 项
+  focus_invisible:
+    - input "搜索歌名或歌手"
+== 768x1024 ==  ✓ 合格，提醒 1 项
+  focus_invisible:
+    - input "搜索歌名或歌手"
+== 390x844 ==  ✓ 合格，提醒 1 项
+  focus_invisible:
+    - input "搜索歌名或歌手"
+== 减少动态效果 ==  ✓ 静止  无限动画 0，0.9 秒内画面没有变化，透明元素 0
+
+## /games
+== 1440x900 ==  ✓ 合格
+== 1280x720 ==  ✓ 合格
+== 768x1024 ==  ✓ 合格
+== 390x844 ==  ✓ 合格
+== 减少动态效果 ==  ✓ 静止  无限动画 0，0.9 秒内画面没有变化，透明元素 0
+
+## /games/guide
+== 1440x900 ==  ✗ 不合格 1 项
+  fonts:
+    - Consolas
+== 1280x720 ==  ✗ 不合格 1 项
+  fonts:
+    - Consolas
+== 768x1024 ==  ✗ 不合格 1 项
+  fonts:
+    - Consolas
+== 390x844 ==  ✗ 不合格 1 项
+  fonts:
+    - Consolas
+== 减少动态效果 ==  ✓ 静止  无限动画 0，0.9 秒内画面没有变化，透明元素 0
+
+## /about
+== 1440x900 ==  ✓ 合格，提醒 1 项
+  inlineTap:
+    - a "歌单" 34×25
+== 1280x720 ==  ✓ 合格，提醒 1 项
+  inlineTap:
+    - a "歌单" 34×25
+== 768x1024 ==  ✓ 合格，提醒 1 项
+  inlineTap:
+    - a "歌单" 34×25
+== 390x844 ==  ✓ 合格，提醒 1 项
+  inlineTap:
+    - a "歌单" 34×25
+== 减少动态效果 ==  ✓ 静止  无限动画 0，0.9 秒内画面没有变化，透明元素 0
+
+## /account
+== 1440x900 ==  ✓ 合格
+== 1280x720 ==  ✓ 合格
+== 768x1024 ==  ✓ 合格
+== 390x844 ==  ✓ 合格
+== 减少动态效果 ==  ✓ 静止  无限动画 0，0.9 秒内画面没有变化，透明元素 0
+
+## /404
+== 1440x900 ==  ✗ 不合格 2 项
+  errors:
+    - console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+  failed_requests:
+    - 404 http://127.0.0.1:13001/404
+== 1280x720 ==  ✗ 不合格 2 项
+  errors:
+    - console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+  failed_requests:
+    - 404 http://127.0.0.1:13001/404
+== 768x1024 ==  ✗ 不合格 2 项
+  errors:
+    - console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+  failed_requests:
+    - 404 http://127.0.0.1:13001/404
+== 390x844 ==  ✗ 不合格 2 项
+  errors:
+    - console.error: Failed to load resource: the server responded with a status of 404 (Not Found)
+  failed_requests:
+    - 404 http://127.0.0.1:13001/404
+== 减少动态效果 ==  ✓ 静止  无限动画 0，0.9 秒内画面没有变化，透明元素 0
+
+# 说明
+开发指南的提示是代码块沿用原有的 Consolas 等系统字体。404 的提示是该地址按预期返回 404。

@@ -301,6 +301,8 @@ input[type=search] { border: 0; outline: none; width: 100%; color: var(--ink); }
 }
 .portrait { width: 200px; flex-shrink: 0; }
 footer { text-align: center; padding: 28px 0; font-size: 13px; color: var(--text); text-shadow: 0 1px 3px white; }
+.skin-switch { margin-left: 14px; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
+.skin-switch:hover { color: var(--accent); }
 
 @media (max-width: 1000px) {
   .wrap { width: 92%; }

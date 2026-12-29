@@ -14,7 +14,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     const response = await page.goto("/songs/missing-page");
     expect(response?.status()).toBe(404);
     await expect(page.getByRole("heading", { name: "页面走丢了" })).toBeVisible();
-    await page.getByRole("img", { name: /404/ }).evaluate((img: HTMLImageElement) => img.decode());
+    await page.getByRole("img", { name: /拿反了的地图/ }).evaluate((img: HTMLImageElement) => img.decode());
     await page.waitForLoadState("networkidle");
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.screenshot({ path: testInfo.outputPath("not-found.png"), fullPage: true });

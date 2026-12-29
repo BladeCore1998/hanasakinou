@@ -18,7 +18,7 @@
 - 花藤只绕在角色左腿，正面看在画面右侧，背面看在画面左侧。
 - 珍珠白低跟鞋的淡紫交叉带与宽袖系带呼应，外侧有小花扣，脚踝花藤露在鞋口上方。
 
-侧背面是根据正面立绘补绘的视图，鞋款为新增设计。[无鞋初稿](hanasaki-nou/花咲浓-角色设定图.png)保留供对照。网站插画示例见[紫藤花素材](hanasaki-nou/wisteria/README.md)。
+侧背面是根据正面立绘补绘的视图，鞋款为新增设计。[无鞋初稿](hanasaki-nou/花咲浓-角色设定图.png)保留供对照。新版前台的插画和配色约定见[一架紫藤](hanasaki-nou/nou/README.md)，旧版前台、管理后台和检修页的插画见[紫藤花素材](hanasaki-nou/wisteria/README.md)。
 
 ### 花咲浓 · 原版主播签名
 
@@ -45,15 +45,25 @@
 | 字体 | 使用范围 | 来源和授权 |
 | --- | --- | --- |
 | 花咲浓圆体字标 | 花、咲、浓三个专用字形 | [字形源文件](hanasaki-nou/wordmark.py) · [首页花结](../front/public/wisteria/wordmark-bow.svg) |
-| 资源圆体 CN Bold 0.990 | 中文标题、主导航 | [Resource Han Rounded](https://github.com/CyanoHao/Resource-Han-Rounded/releases/tag/v0.990) · [OFL](../front/public/fonts/rounded-cn-OFL.txt) |
+| 资源圆体 CN Bold 0.990 | 旧版前台和管理后台的中文标题 | [Resource Han Rounded](https://github.com/CyanoHao/Resource-Han-Rounded/releases/tag/v0.990) · [OFL](../front/public/fonts/rounded-cn-OFL.txt) |
+| 歌名宋（思源宋体 2.003） | 新版前台、检修页和 404 的标题，新版的歌名 | [Noto Serif SC](https://github.com/google/fonts/tree/main/ofl/notoserifsc) · [OFL](../front/public/fonts/nou-song-OFL.txt) |
 | Fredoka 2.001 | Official 和 Hanasaki Nou | [Google Fonts](https://github.com/google/fonts/tree/main/ofl/fredoka) · [OFL](../front/public/fonts/fredoka-OFL.txt) |
 
 网站字标是独立绘制的三枚字形，与原版签名分开存放。安装 FontTools、Brotli 和 skia-pathops 后，在仓库根目录运行 `python art/hanasaki-nou/wordmark.py` 可重新生成字标字体。
 
-歌名、歌手、表单和说明文字使用系统字体。新增标题时，将新字补入下列字符集。在原始字体所在目录生成子集，再复制到网页字体目录。
+歌手、表单和说明文字使用系统字体。旧版或管理后台新增标题时，将新字补入下列字符集。在原始字体所在目录生成子集，再复制到网页字体目录。
 
 ```sh
 python -m fontTools.subset ResourceHanRoundedCN-Bold.ttf --text="花咲浓管理后台歌单我的收藏账号网站检修中页面走丢了新增编辑曲批量导入出直播间首页小游戏找回密码圣诞返场中休息重新开始？成功！演谢幕图鉴排行榜登录挑战" --flavor=woff2 --output-file=rounded-cn.woff2
 python -m fontTools.varLib.instancer "Fredoka[wdth,wght].ttf" wght=630 wdth=100 --output=fredoka-630.ttf
 python -m fontTools.subset fredoka-630.ttf --text="OfficialHanasaki Nou" --flavor=woff2 --output-file=fredoka-brand.woff2
+```
+
+歌名宋分成三个文件。`nou-song-a` 是站内现有的标题和歌名用字，`nou-song-b` 是其余常用汉字，`nou-song-kana` 是日文假名。新歌名或新标题出现 a 里没有的字时，浏览器会自动下载另外两个，不必重新裁剪。更少见的字使用系统宋体。
+
+想把常用的新字并入 a，先把字补进 [nou-base.css](../front/app/nou-base.css) 中 a 的 `unicode-range`，再用同一份范围裁剪。裁剪后将字体内部名称改为 Nou Song。
+
+```sh
+python -m fontTools.varLib.instancer "NotoSerifSC[wght].ttf" wght=500:900 --output=song.ttf
+python -m fontTools.subset song.ttf --unicodes="U+20-7E,U+B7,……" --layout-features='*' --no-hinting --desubroutinize --flavor=woff2 --output-file=nou-song-a.woff2
 ```

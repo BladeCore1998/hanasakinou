@@ -3,20 +3,20 @@
 import { UserRound } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useViewer } from "@/services/api";
 import { site } from "@/lib/content";
 import { ArtistName } from "./artist-name";
 import { Avatar } from "./profile";
+import { useSitePath } from "./skin";
 
 const pages = [["/", "首页"], ["/songs", "歌单"], ["/games", "小游戏"]];
 
-export function Header() {
-  const path = usePathname();
+export function Header({ classic }: { classic: boolean }) {
+  const path = useSitePath();
   const { data } = useViewer();
 
   return (
-    <header className="site-header">
+    <header className={classic ? "site-header" : "site-header nou-header"}>
       <div className="wrap top">
         <Link href="/" className="brand" aria-label={site.name}>
           <Image className="site-avatar" src="/icon.png" alt="" width={50} height={50} unoptimized />

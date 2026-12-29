@@ -10,9 +10,9 @@ export function StatusPage({ kind }: { kind: "maintenance" | "not-found" }) {
   return (
     <main className={styles.page}>
       <Image
-        className={styles.art}
-        src={`/wisteria/${kind}.webp`}
-        alt={maintenance ? "小花浓用翅膀按住电脑的散热盖，花咲浓拧紧盖板上的螺丝" : "花咲浓和小花浓在 404 路牌下查看地图"}
+        className={maintenance ? styles.art : styles.art + " " + styles.lost}
+        src={maintenance ? "/wisteria/maintenance.webp" : "/nou/lost.webp"}
+        alt={maintenance ? "小花浓用翅膀按住电脑的散热盖，花咲浓拧紧盖板上的螺丝" : "花咲浓和小花浓看着一张拿反了的地图"}
         width={1536}
         height={1024}
         unoptimized

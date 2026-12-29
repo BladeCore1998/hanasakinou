@@ -1,0 +1,15 @@
+# 管理后台：main 85cf680 与 feat/nou-skin 连接同一后端，逐像素对比
+(1440, 900) ['歌单管理', '用户管理', '游戏审核', '数据分析'] errors [] []
+   login same
+   songs same
+   tab_用户管理 same
+   tab_游戏审核 same
+   tab_数据分析 same
+   new_song same
+(390, 844) ['歌单管理', '用户管理', '游戏审核', '数据分析'] errors [] []
+   login same
+   songs same
+   tab_用户管理 same
+   tab_游戏审核 same
+   tab_数据分析 same
+   new_song same
