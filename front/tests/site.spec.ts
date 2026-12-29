@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { looks, site } from "../lib/content";
+import { looks, site, tree } from "../lib/content";
 
 const liveUrl = "https://live.bilibili.com/21345204";
 
@@ -14,7 +14,7 @@ test("全站访问量按前台页面记录，排序和后台不计入", async ({
   const footer = page.locator("footer");
   await expect.poll(() => visits).toBe(1);
   await expect(footer).not.toContainText("访问");
-  await page.getByRole("main").getByRole("link", { name: /小游戏/ }).click();
+  await page.getByRole("navigation", { name: "花庭导览" }).getByRole("link", { name: /小游戏厅/ }).click();
   await expect.poll(() => visits).toBe(2);
   await page.getByRole("button", {name:"最热门"}).click();
   await page.getByRole("button", {name:"最新"}).click();
@@ -33,7 +33,7 @@ for (const [width, height] of [[1440, 950], [390, 844], [768, 1024]]) {
     await expect(page.getByRole("heading", { name: site.name })).toBeVisible();
     await expect(page).toHaveTitle(/花咲浓Official/);
     await expect(page.locator("h1")).toHaveText("花咲浓Official");
-    await expect(page.getByText(/直播日程|虚拟主播/)).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "直播日程" })).toBeVisible();
     await expect(page.locator(".nou-strand").first()).toBeVisible();
     const entries = page.getByRole("navigation", { name: "首页入口" });
     await expect(entries.getByRole("link")).toHaveText(["直播间", "B 站空间", "歌单", "小游戏", "关于我"]);
@@ -44,8 +44,10 @@ for (const [width, height] of [[1440, 950], [390, 844], [768, 1024]]) {
       await expect(live).toHaveAttribute("href", liveUrl);
       await expect(live).toHaveAttribute("target", "_blank");
     }
-    await expect(page.locator("header nav a")).toHaveText(["首页", "歌单", "小游戏"]);
+    await expect(page.locator("header nav a")).toHaveText(["首页", "歌单", "小游戏", "关于我"]);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await expect.poll(() => page.locator(".nou-strand").first().evaluate(el =>
+      getComputedStyle(el).opacity)).toBe("1");
     await page.screenshot({ path: testInfo.outputPath("home-" + width + ".png"), fullPage: true, animations: "disabled" });
   });
 }
@@ -192,16 +194,129 @@ test("首页列出最热门的五款小游戏，读取失败时保留大厅入�
   await expect(page.getByRole("link", { name: "去大厅看全部" })).toHaveAttribute("href", "/games");
 });
 
-test("用户页共用夜色页头，当前页的字变成灯火色并带下划线", async ({ page }) => {
-  for (const [path, current] of [["/", "首页"], ["/songs", "歌单"], ["/games", "小游戏"], ["/about"], ["/account"]]) {
+test("新版三种外观随页面切换和刷新保留，指示当前页面", async ({ page }) => {
+  await page.goto("/");
+  const frame = page.locator(".crystal-site");
+  await expect(frame).toHaveAttribute("data-theme", "day");
+  const picker = page.getByRole("button", { name: /切换外观/ });
+  await picker.click();
+  await page.getByRole("button", { name: "星夜" }).click();
+  for (const [path, current] of [["/", "首页"], ["/songs", "歌单"], ["/games", "小游戏"], ["/about", "关于我"], ["/account"]]) {
     await page.goto(path);
-    await expect(page.locator(".site-header"), path).toHaveCSS("background-color", "rgb(25, 22, 65)");
+    await expect(frame).toHaveAttribute("data-theme", "night");
     const active = page.locator(".site-header nav a[aria-current]");
     await expect(active).toHaveText(current ? [current] : []);
-    if (!current) continue;
-    await expect(active).toHaveCSS("color", "rgb(255, 240, 180)");
-    expect(await active.evaluate(link => getComputedStyle(link, "::after").content)).toBe('""');
+    if (current) await expect(active).toHaveCSS("color", "rgb(247, 200, 226)");
   }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await picker.click();
+  await page.getByRole("button", { name: "花笺" }).click();
+  await page.getByRole("button", { name: "主导航" }).click();
+  await page.getByRole("navigation", { name: "主导航" }).getByText("关于我").click();
+  await expect(page.locator(".nou-portrait img")).toHaveAttribute("src", "/nou/portrait-2026.webp");
+  await page.reload();
+  await expect(frame).toHaveAttribute("data-theme", "pink");
+  await picker.click();
+  await page.getByRole("button", { name: "珠光" }).click();
+  await expect(frame).toHaveAttribute("data-theme", "day");
+});
+
+test("关于我年轮在三种外观的桌面和手机上均清晰可见", async ({ page }, testInfo) => {
+  await page.goto("/about");
+  const rings = page.locator(".nou-rings");
+  const portrait = page.locator(".nou-portrait img");
+  const memory = rings.locator(".nou-memory");
+  const drawing = memory.locator("svg");
+  for (const [theme, name] of [["day", "珠光"], ["night", "星夜"], ["pink", "花笺"]]) {
+    if (theme !== "day") {
+      await page.getByRole("button", { name: /切换外观/ }).click();
+      await page.getByRole("button", { name, exact: true }).click();
+    }
+    await expect(page.locator(".crystal-site")).toHaveAttribute("data-theme", theme);
+    for (const [width, height] of [[1440, 950], [390, 844]]) {
+      await test.step(name + " · " + width, async () => {
+        await page.setViewportSize({ width, height });
+        await expect(page.getByRole("heading", { name: "关于我", exact: true })).toBeVisible();
+        await expect(portrait).toBeVisible();
+        await expect(portrait).toHaveAttribute("src", "/nou/portrait-2026.webp");
+        await portrait.evaluate(img => (img as HTMLImageElement).decode());
+        await expect(rings.getByRole("heading", { name: "年轮", exact: true })).toBeVisible();
+        await expect(rings.locator("ol time")).toHaveText(tree.rings.map(ring => ring.date));
+        await expect(rings.locator("ol li")).toContainText(tree.rings.map(ring => ring.text));
+        await expect(rings.locator("svg")).toHaveCount(1);
+        await expect(drawing).toBeVisible();
+        await expect(drawing).toHaveAttribute("fill", "none");
+        await expect(drawing.locator("circle")).toHaveCount(tree.rings.length);
+        await expect(drawing.locator("text")).toHaveText(tree.rings.map(ring => ring.tag));
+        const fills = await drawing.locator("path").evaluateAll(paths => paths.map(path => getComputedStyle(path).fill));
+        expect(fills.length).toBeGreaterThanOrEqual(tree.rings.length);
+        expect(new Set(fills)).toEqual(new Set(["none"]));
+        await memory.evaluate(async el => {
+          const image = new Image();
+          const style = getComputedStyle(el, "::before");
+          const src = style.backgroundImage.match(/url\(["']?([^"')]+)["']?\)/)?.[1];
+          if (!src?.endsWith("/nou/tree.webp") || style.content === "none" || style.display === "none") {
+            throw new Error("年轮插画未显示");
+          }
+          image.src = src;
+          await Promise.all([image.decode(), document.fonts.ready]);
+        });
+        // 装饰图层可能不响应指针，除命中测试外还要核对文字与插图的实际边界。
+        const obscured = await rings.evaluate(section => {
+          const art = section.querySelector(".nou-memory")!;
+          return [...section.querySelectorAll("h2, ol time")].filter(label => {
+            label.scrollIntoView({ block: "center", behavior: "instant" });
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            const text = range.getBoundingClientRect(), picture = art.getBoundingClientRect();
+            const overlap = text.left < picture.right && text.right > picture.left
+              && text.top < picture.bottom && text.bottom > picture.top;
+            const hit = document.elementFromPoint(text.x + text.width / 2, text.y + text.height / 2);
+            return overlap || !label.contains(hit) || !label.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+          }).map(label => label.textContent);
+        });
+        expect(obscured).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        await rings.screenshot({ path: testInfo.outputPath("about-rings-" + theme + "-" + width + ".png"), animations: "disabled" });
+      });
+    }
+  }
+});
+
+test("正在翻页时连续浇水，同一列只出现一组歌名和歌手", async ({ page }) => {
+  const songs = Array.from({length: 40}, (_, i) => ({
+    id: "flower-" + i, title: "花开" + i, artist: "春日", language: "中文",
+    position: i, pinned: false, published: true, cover_hash: null, cover: 1, demo: false, release_id: null,
+  }));
+  await page.route("**/api/v1/catalog", route => route.fulfill({json:{songs}}));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator(".nou-strand").first()).toBeVisible();
+  const samples = await page.locator(".nou-hero").evaluate(async (hero, titles) => {
+    const button = (selector: string) => hero.querySelector<HTMLButtonElement>(selector)!;
+    button(".nou-next").click();
+    const active = [...hero.querySelectorAll(".nou-strands > div:last-child .nou-strand")];
+    const target = titles.findIndex(title => !active.some(el => el.getAttribute("aria-label") === "点歌 " + title + "，春日"));
+    // 固定这次抽签落在另一架，其他随机数仍交给页面。
+    const original = Math.random;
+    Math.random = () => { Math.random = original; return (target + 0.5) / titles.length; };
+    try {
+      button(".nou-soil .nou-water").click();
+      button(".butterfly").click();
+    } finally { Math.random = original; }
+    let frames = 0;
+    while (hero.querySelector(".nou-strands[aria-busy=true]")) {
+      const visible = [...hero.querySelectorAll<HTMLElement>(".nou-strand")].filter(el => el.getClientRects().length);
+      if (new Set(visible.map(el => el.style.left)).size !== visible.length) throw new Error("浇水时同列叠字");
+      frames++;
+      await new Promise(requestAnimationFrame);
+    }
+    return {frames, title: titles[target]};
+  }, songs.map(song => song.title));
+  expect(samples.frames).toBeGreaterThan(0);
+  await expect(page.locator(".nou-tag strong")).toHaveText("点歌 " + samples.title + " - 春日");
+  await expect(page.locator(".nou-strands > div")).toHaveCount(1);
+  await expect(page.locator(".nou-strand[data-picked]")).toHaveCount(1);
 });
 
 test("页脚能回到旧版并记住选择，也能换回新版", async ({ page }) => {
@@ -284,13 +399,15 @@ test.describe("旧版", () => {
 test("按歌名搜索并显示匹配结果", async ({ page }) => {
   const title = "樱花草";
   await page.goto("/");
-  await page.getByRole("main").getByRole("link", { name: /歌单/ }).click();
+  await page.getByRole("navigation", { name: "花庭导览" }).getByRole("link", { name: /紫藤歌单/ }).click();
   await expect(page).toHaveURL(/\/songs$/);
   const search = page.getByRole("searchbox");
   await search.fill("无此歌曲123");
   await expect(page.getByText("没有找到歌曲")).toBeVisible();
   await search.fill(title);
   await expect(page.locator("li.song strong")).toHaveText([title]);
+  await page.getByRole("button", { name: "点歌 " + title, exact: true }).click();
+  await expect(page.locator(".picked strong")).toContainText("点歌 " + title);
   await expect(page.getByRole("button", { name: /收藏/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "我的收藏" })).toHaveCount(0);
 });
@@ -310,7 +427,7 @@ test("用户页面与管理入口可访问", async ({ page }) => {
 
 test("首页入口直达小游戏", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("main").getByRole("link", { name: /小游戏/ }).click();
+  await page.getByRole("navigation", { name: "花庭导览" }).getByRole("link", { name: /小游戏厅/ }).click();
   await expect(page).toHaveURL(/\/games$/);
   await expect(page.getByRole("heading", { name: "小游戏大厅" })).toBeVisible();
 });

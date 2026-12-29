@@ -1,0 +1,390 @@
+/* 紫藤花庭的入口与首页内容。古树名牌也用于「关于我」。 */
+.crystal-site .garden {
+  width: var(--inner);
+  margin: 0 auto;
+  padding: clamp(2rem,4.4vw,4.3rem) 0 3rem;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: clamp(3.6rem,6.4vw,6.8rem);
+}
+.crystal-site .garden section { min-width: 0; position: relative; }
+.crystal-site .garden p { color: var(--muted); }
+.crystal-site .garden img { display: block; max-width: 100%; height: auto; }
+.crystal-site .garden h2, .crystal-site .nou-plaque h2 {
+  font: 700 clamp(1.8rem,3vw,2.45rem)/1.3 var(--serif);
+  letter-spacing: .04em;
+}
+.crystal-site .garden li { border: 0; min-height: 0; }
+.crystal-site .garden li small { display: block; margin: 0; }
+.crystal-site .garden section > header { padding: 0 0 1.5rem; position: relative; }
+.crystal-site .garden section > header p, .crystal-site .nou-status { margin-top: .62rem; }
+.crystal-site .garden section > header .nou-more { position: absolute; right: 0; bottom: 1.65rem; }
+.crystal-site .garden :is(.nou-hours,.nou-tree) {
+  border-radius: 32px;
+  background-color: var(--sheet);
+  border: 1px solid var(--rim);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+/* 歌单、小游戏和日程 */
+.crystal-site .portals {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: clamp(18px,1.8vw,32px);
+  min-height: clamp(110px,10vw,134px);
+  scroll-margin-top: 36px;
+}
+.crystal-site .portals .portal {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: clamp(.75rem,1.55vw,1.75rem);
+  padding: .5rem clamp(1.18rem,2vw,2rem);
+  border-radius: clamp(22px,2vw,32px);
+  text-align: left;
+  min-width: 0;
+  border: 1px solid #ffffffe0;
+  background: linear-gradient(118deg,#ffffffc2 0%,#f8f4ff7a 62%,#fff7fbb3);
+  box-shadow: 0 11px 36px #53457c18,inset 1px 1px 2px #fff9,inset -1px -2px 3px #ffffff57;
+}
+.crystal-site .portal::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  background: radial-gradient(40% 3px at 70% 0%,#fff 0%,transparent 99%),radial-gradient(25% 4px at 18% 100%,#ffffffcd,transparent);
+  inset: -1px;
+  border-radius: inherit;
+}
+.crystal-site .portal .jewel { width: clamp(63px,min(6.1vw,9.7svh),98px); transition: scale .35s cubic-bezier(.2,.8,.3,1.5); }
+.crystal-site .portal .pad { background-position: 100% 0; clip-path: inset(0 0 10%); transform: translateY(1%) rotate(-6deg); }
+.crystal-site .portal .date {
+  background-position: 0 100%;
+  clip-path: polygon(0 0,93% 0,93% 45%,100% 63%,100% 100%,0 100%);
+  transform: rotate(5deg);
+}
+.crystal-site .portal strong, .crystal-site .portal small { display: block; }
+.crystal-site .portal strong { font: 700 clamp(1.24rem,1.65vw,1.75rem)/1.5 var(--serif); letter-spacing: .065em; }
+.crystal-site .portal small { font-size: clamp(.875rem,1.05vw,1.02rem); letter-spacing: .035em; color: var(--muted); margin-top: .17em; }
+.crystal-site .portal .ico { margin-left: auto; opacity: .74; width: 1.35rem; stroke-width: 1.55; flex: none; }
+.crystal-site .portals .portal:hover { transform: translateY(-4px); box-shadow: 0 10px 35px var(--glow),inset 0 0 10px #fff4; }
+.crystal-site .portal:hover .jewel { scale: 1.08; }
+[data-theme=night] .garden .portals .portal {
+  background: radial-gradient(120px 74px at 76% 8%,#ffb4db20,transparent),radial-gradient(135px 90px at 8% 92%,#91cef323,transparent),linear-gradient(112deg,#2a354aab,#272b46c7);
+  border-color: #e4eaff5e;
+}
+[data-theme=night] .garden .portal::before {
+  background: radial-gradient(32% 3px at 75% 0%,#ffdae8 0%,transparent 99%),radial-gradient(24% 3px at 22% 100%,#bcdaffcd,transparent);
+}
+[data-theme=night] .garden .portals .portal:hover { box-shadow: 0 0 32px #ffbbdb28,inset 1px 1px 3px #ffdbec55; }
+[data-theme=pink] .garden .portals .portal { background: var(--crystal); border-color: var(--line); border-radius: 15px; }
+
+/* 翻唱与游戏 */
+.crystal-site .nou-sing header img { position: absolute; left: 13rem; bottom: 3.4rem; width: 108px; transform: rotate(8deg); }
+.crystal-site .nou-sing ul, .crystal-site .nou-games > div {
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  gap: 24px 18px;
+}
+.crystal-site .nou-sing li > a, .crystal-site .nou-games > div > * {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  position: relative;
+  overflow-wrap: anywhere;
+}
+.crystal-site .nou-sing li span, .crystal-site .nou-games > div img {
+  width: 100%;
+  aspect-ratio: 16/10;
+  overflow: hidden;
+  border-radius: 18px;
+  order: -1;
+  box-shadow: var(--shadow);
+  object-fit: cover;
+  margin-bottom: .7rem;
+  border: 1px solid var(--rim);
+}
+.crystal-site .nou-sing li img { width: 100%; height: 100%; object-fit: cover; object-position: var(--face) 46%; transition: transform .45s; }
+.crystal-site .nou-sing li span { position: relative; }
+.crystal-site .nou-sing li span::after {
+  content: "";
+  position: absolute;
+  right: 10px;
+  bottom: 9px;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  backdrop-filter: blur(10px);
+  border: 1px solid #fffc;
+  background: #2920425c url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill='white' d='M6 3L21 12L6 21Z'/%3E%3C/svg%3E") no-repeat center/15px;
+}
+.crystal-site .nou-sing li a:hover img { transform: scale(1.055); }
+.crystal-site .nou-sing li strong, .crystal-site .nou-games > div strong { font-size: 1.07rem; font-weight: 600; line-height: 1.6; }
+.crystal-site .nou-sing li small, .crystal-site .nou-games > div small, .crystal-site .nou-looks li small {
+  color: var(--muted);
+  font-size: .875rem;
+}
+.crystal-site .nou-games .game-retry { color: var(--accent); text-decoration: underline; text-underline-offset: .25em; }
+.crystal-site .nou-games > div a:hover, .crystal-site .nou-looks li button:hover { transform: translateY(-5px); }
+
+/* 直播日程 */
+.crystal-site .nou-hours {
+  background: linear-gradient(92deg,#fffcfdfd 1%,#fff6f1eb 25%,#fff2f72d 84%),url("/nou/garden/veranda.webp") center/cover;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  color: #48365c;
+  align-items: center;
+  padding: clamp(2rem,4.5vw,4rem);
+  gap: 3rem;
+}
+.crystal-site .nou-hours .sup, .crystal-site .nou-hours .nou-more { color: #794768; border-color: #79476850; }
+.crystal-site .nou-hours p { color: #594260; }
+.crystal-site .nou-hours dl { display: flex; margin: 1.5rem 0 1.1rem; gap: clamp(1.2rem,2.2vw,2.75rem); }
+.crystal-site .nou-hours dt { font-size: .915rem; }
+.crystal-site .nou-hours dd { margin: 0; font: 600 clamp(1.28rem,2vw,1.85rem) var(--serif); letter-spacing: .02em; }
+.crystal-site .nou-actions { display: flex; align-items: center; gap: 1.45rem; flex-wrap: wrap; margin-top: 1.65rem; }
+.crystal-site .nou-shop img { width: 39%; margin: auto; filter: drop-shadow(0 3px 4px #9959752e); }
+.crystal-site .nou-noren {
+  display: flex;
+  justify-content: space-around;
+  text-align: center;
+  gap: 6px;
+  margin: 0;
+  padding: 11px;
+  list-style: none;
+  background: #fffcf8ad;
+  border: 1px solid #ffffffcf;
+  backdrop-filter: blur(16px);
+  border-radius: 21px;
+}
+.crystal-site .garden .nou-noren li { flex: 1; display: grid; padding: 12px 3px; gap: 4px; border-radius: 14px; }
+.crystal-site .nou-noren li[aria-current] { background: #8057ae; color: white; }
+.crystal-site .nou-noren b { font: 600 1.32rem var(--serif); }
+.crystal-site .nou-noren li small { font-size: .875rem; color: inherit; }
+[data-theme=night] .garden .nou-hours {
+  background: linear-gradient(94deg,#211933fa 3%,#24193de8 39%,#34204055),url("/nou/garden/veranda.webp") center/cover;
+  color: var(--ink);
+}
+[data-theme=night] .garden .nou-hours :is(p,.sup,.nou-more) { color: #faebff; }
+[data-theme=night] .garden .nou-noren { background: #1113289e; border-color: var(--rim); }
+[data-theme=night] .garden .nou-noren li[aria-current] { background: #f5c4da; color: #2d2640; }
+
+/* 衣橱与放大查看 */
+.crystal-site .nou-looks { text-align: center; }
+.crystal-site .nou-looks ul { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: clamp(12px,2vw,32px); margin-top: 2rem; }
+.crystal-site .nou-looks li button {
+  width: 100%;
+  border: 1px solid var(--rim);
+  background: linear-gradient(180deg,#ad8cdb38,transparent 68%),var(--sheet);
+  border-radius: 220px 220px 30px 30px;
+  box-shadow: var(--shadow);
+  padding: 1.55rem 1rem 1.15rem;
+  outline: 1px solid var(--rim);
+  outline-offset: -8px;
+}
+.crystal-site .nou-looks li:nth-child(even) button { background: linear-gradient(180deg,#eba7c634,transparent 68%),var(--sheet); }
+.crystal-site .nou-looks li img { width: 100%; height: clamp(260px,31vw,430px); object-fit: contain; filter: drop-shadow(0 8px 10px #835aad27); }
+.crystal-site .nou-looks li strong { display: block; font: 600 1.24rem/1.8 var(--serif); color: var(--ink); margin-top: .7rem; }
+.crystal-site .look-switch { display: none; }
+html:has(.crystal-site #outfit[open]) { overflow: hidden; }
+.crystal-site #outfit {
+  width: min(93vw,680px);
+  max-height: 92svh;
+  margin: auto;
+  padding: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 30px;
+  text-align: center;
+}
+.crystal-site #outfit::backdrop { background: #18133166; backdrop-filter: blur(6px); }
+.crystal-site #outfit .dismiss { position: absolute; top: 14px; right: 14px; z-index: 1; }
+.crystal-site #outfit img { width: 100%; height: min(72svh,calc(92svh - 105px),840px); object-fit: contain; }
+.crystal-site #outfit > div { display: flex; align-items: center; justify-content: center; margin-top: 12px; gap: 12px; }
+.crystal-site #outfit strong { font: 600 1.08rem/1.6 var(--serif); }
+.crystal-site #outfit button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--tab);
+}
+.crystal-site #outfit button:hover { background: var(--blush); }
+
+/* 古树名牌与末尾导航 */
+.crystal-site .nou-tree {
+  display: grid;
+  grid-template-columns: 1.08fr 1fr;
+  align-items: stretch;
+  background-image: url("/nou/garden/brocade.svg");
+  background-size: 68px;
+}
+.crystal-site .nou-tree > img { height: 100%; width: 100%; object-fit: cover; }
+.crystal-site .nou-plaque { align-self: center; padding: clamp(1.75rem,4.2vw,4.25rem); }
+.crystal-site .nou-plaque dl { margin: 1.2rem 0 0; }
+.crystal-site .nou-plaque dl > div { display: grid; grid-template-columns: 5.5rem auto; padding: .46rem 0; border-bottom: 1px dashed var(--line); }
+.crystal-site .nou-plaque dt { color: var(--accent); }
+.crystal-site .nou-plaque dd { margin: 0; }
+.crystal-site .nou-plaque p { margin-top: 1rem; color: var(--muted); }
+.crystal-site .nou-end { text-align: center; }
+.crystal-site .garden .nou-end h2 { font-size: 1.75rem; }
+.crystal-site .nou-end img { margin: 1.5rem auto; width: 115px; }
+.crystal-site .nou-end nav { display: flex; justify-content: center; gap: 10px 1.75rem; flex-wrap: wrap; }
+.crystal-site .nou-end nav a:hover { text-decoration: underline; }
+
+/* 花笺的装饰 */
+[data-theme=pink] .garden section::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -3rem;
+  height: 30px;
+  background: url("/nou/garden/ribbon.svg") center/144px 30px repeat-x;
+}
+[data-theme=pink] .garden section:is(.nou-hours,.nou-tree) { overflow: visible; }
+[data-theme=pink] .garden .nou-tree > img { border-radius: 32px; }
+[data-theme=pink] .garden .nou-looks li button {
+  background: linear-gradient(180deg,#ffe9f4,transparent 68%),var(--sheet);
+  outline: 1px dashed var(--line);
+}
+.crystal-site .garden .nou-looks li button:focus-visible { outline: 3px solid var(--accent); }
+[data-theme=pink] .garden :is(.nou-sing li a,.nou-games > div a) {
+  background: var(--paper);
+  padding: 8px 8px 14px;
+  box-shadow: 0 5px 12px #8b2d4e0e;
+  border: 1px solid #f4dee8;
+}
+[data-theme=pink] .garden :is(.nou-sing li span,.nou-games > div img) { border-radius: 0; }
+[data-theme=pink] .garden :is(.nou-sing li a,.nou-games > div a)::after {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: calc(50% - 25px);
+  height: 18px;
+  width: 50px;
+  background: #fbc4d693;
+  transform: rotate(-6deg);
+}
+
+@media (max-width: 1150px) {
+  .crystal-site .portals { gap: 16px; }
+  .crystal-site .portals .portal { padding-inline: 1.3rem; gap: .95rem; }
+  .crystal-site .portal small { letter-spacing: 0; }
+  .crystal-site .portal .ico { width: 18px; }
+}
+@media (max-width: 1020px) {
+  .crystal-site .portals .portal { padding-inline: 1rem; gap: .8rem; }
+  .crystal-site .portal .ico { display: none; }
+  .crystal-site .portal strong { font-size: 1.2rem; }
+}
+@media (max-width: 950px) {
+  .crystal-site .nou-hours { grid-template-columns: 1fr; padding: 2.4rem; gap: 1.6rem; }
+  .crystal-site .nou-shop { max-width: 540px; width: 100%; margin: auto; }
+  .crystal-site .nou-shop img { position: absolute; right: 3rem; top: 3rem; width: 25%; }
+  .crystal-site .nou-sing ul, .crystal-site .nou-games > div { gap: 19px 12px; }
+  .crystal-site .nou-sing li strong, .crystal-site .nou-games > div strong { font-size: 1rem; }
+  .crystal-site .nou-tree { grid-template-columns: 1fr 1.28fr; }
+  .crystal-site .nou-plaque { padding: 1.7rem; }
+  .crystal-site .nou-plaque dl > div { grid-template-columns: 4.8rem auto; }
+  .crystal-site .nou-looks li button { padding: 1.2rem .65rem; }
+  .crystal-site .nou-looks li strong { font-size: 1.04rem; }
+}
+@media (max-width: 860px) {
+  .crystal-site .portals { gap: 10px; }
+  .crystal-site .portal .jewel { width: 53px; }
+  .crystal-site .portals .portal { padding-inline: 12px; gap: .65rem; }
+  .crystal-site .portal small { font-size: .79rem; }
+}
+@media (max-width: 760px) {
+  .crystal-site .garden { display: flex; flex-direction: column; gap: 4rem; }
+  .crystal-site .garden section > header { padding-bottom: 1.35rem; }
+  .crystal-site .garden section > header p { font-size: .94rem; }
+  .crystal-site .garden section > header .nou-more { top: 2rem; bottom: auto; font-size: .9rem; }
+  .crystal-site .nou-sing header img { display: none; }
+  .crystal-site .nou-sing ul, .crystal-site .nou-games > div { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .crystal-site .nou-games > div > :first-child { grid-column: 1/-1; }
+  .crystal-site .nou-sing li span, .crystal-site .nou-games > div img { border-radius: 12px; margin-bottom: .5rem; }
+  .crystal-site .nou-looks ul { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px 12px; }
+  .crystal-site .nou-looks li img { height: clamp(230px,62vw,310px); }
+  .crystal-site .nou-tree { display: flex; flex-direction: column; }
+  .crystal-site .nou-tree > img { height: auto; aspect-ratio: 1.18; object-position: 50% 34%; }
+  .crystal-site .nou-tree .nou-plaque { width: 100%; }
+  .crystal-site .nou-hours { padding: 1.85rem 1.35rem; }
+  .crystal-site .nou-actions { gap: 1rem; font-size: .92rem; }
+  .crystal-site .nou-actions .nou-button { padding-inline: 1.07em; }
+  .crystal-site .nou-noren { gap: 1px; padding: 4px; border-radius: 15px; }
+  .crystal-site .garden .nou-noren li { padding: 8px 0; border-radius: 12px; }
+  .crystal-site .nou-noren li small { font-size: .8rem; }
+  .crystal-site .nou-noren b { font-size: 1.13rem; }
+  .crystal-site .nou-shop img { right: 7%; top: 2.8rem; width: 25%; }
+  .crystal-site .nou-hours dl { gap: 1.3em; }
+  .crystal-site .nou-hours dd { font-size: clamp(1.04rem,4.6vw,1.35rem); }
+  .crystal-site .portals { gap: 9px; }
+  .crystal-site .portals .portal {
+    flex-direction: column;
+    justify-content: center;
+    padding: 6px 0;
+    gap: 4px;
+    text-align: center;
+    border-radius: 20px;
+  }
+  .crystal-site .portal strong { font-size: clamp(.97rem,3.8vw,1.125rem); letter-spacing: .02em; }
+  .crystal-site .portal small { font-size: .76rem; line-height: 1.4; }
+  .crystal-site .portal:last-child small { font-size: 0; }
+  .crystal-site .portal:last-child small::after { content: "周一定休"; font-size: .76rem; }
+  .crystal-site .portal .jewel { width: clamp(44px,6.55svh,58px); }
+}
+@media (max-width: 560px) {
+  .crystal-site .nou-looks ul {
+    display: flex;
+    padding: .5rem 0;
+    gap: 0;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .crystal-site .nou-looks li { flex: 0 0 100%; padding: 0 7%; scroll-snap-align: center; }
+  .crystal-site .nou-looks li img { height: min(116vw,64svh); }
+  .crystal-site .look-switch { display: flex; justify-content: center; align-items: center; }
+  .crystal-site .look-switch button { width: 44px; height: 44px; display: grid; place-items: center; }
+  .crystal-site .look-switch button::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    background: var(--sheet);
+    border: 1px solid var(--accent);
+    transform: rotate(45deg);
+    border-radius: 45% 12%;
+    box-shadow: 0 1px 5px #25104d29;
+  }
+  .crystal-site .look-switch button[aria-pressed=true]::before {
+    background: var(--accent);
+    border: 2px solid var(--paper);
+    width: 16px;
+    height: 16px;
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+}
+@media (max-width: 510px) {
+  .crystal-site .nou-hours { background-image: linear-gradient(115deg,#fffafaf2,#fff6f1dc 70%,#fff2f785),url("/nou/garden/veranda.webp"); }
+  .crystal-site .nou-shop img { top: 1.3rem; width: 27%; }
+  .crystal-site .nou-status { max-width: 19em; }
+  .crystal-site .nou-plaque { padding: 1.35rem; }
+  .crystal-site .nou-plaque dl > div { font-size: .94rem; grid-template-columns: 4.25rem auto; }
+}
+@media (max-width: 380px) {
+  .crystal-site .portal .jewel { width: 42px; }
+  .crystal-site .portal strong { font-size: .94rem; }
+  .crystal-site .portal small { font-size: .75rem; }
+  .crystal-site .nou-actions { gap: .67rem; }
+  .crystal-site .nou-noren li small { font-size: .75rem; }
+  .crystal-site .garden section > header .nou-more { font-size: .83rem; }
+  .crystal-site #outfit strong { font-size: .96rem; }
+}

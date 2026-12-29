@@ -3,6 +3,7 @@
 import { Check, Copy, Music2, Pin, Shuffle, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useCatalog } from "@/services/api";
+import { useAppearance } from "./nou/garden";
 import { Retry } from "./account";
 import { matches, pageOf, pageSize, Pagination, SongCover, SongSearch } from "./song-tools";
 
@@ -11,6 +12,8 @@ function randomIndex(length: number) {
 }
 
 export function Songs() {
+  const appearance = useAppearance();
+  const result = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState("default");
   const catalog = useCatalog();
@@ -34,6 +37,15 @@ export function Songs() {
     if (!pool.length) return;
     setPick(pool[randomIndex(pool.length)].id);
     setCopyStatus("");
+  }
+
+  function requestSong(id: string) {
+    setPick(id);
+    setCopyStatus("");
+    requestAnimationFrame(() => {
+      result.current?.scrollIntoView({ block: "nearest" });
+      result.current?.querySelector("button")?.focus({ preventScroll: true });
+    });
   }
 
   async function copyRequest(text: string) {
@@ -64,7 +76,7 @@ export function Songs() {
           <Shuffle size={17} />{chosen && filtered.length > 1 ? "再抽一首" : "随机点歌"}
         </button>
       </div>
-      {chosen && <div className="picked" aria-live="polite">
+      {chosen && <div ref={result} className="picked" aria-live="polite">
         <SongCover song={chosen} place={place(chosen.id)} />
         <div className="pick-copy"><small>今天就听这首</small>
           <strong>点歌 {chosen.title} - {chosen.artist}</strong>
@@ -83,6 +95,8 @@ export function Songs() {
             <SongCover song={{id, cover, release_id, cover_hash}} place={place(id)} />
             <div><strong>{title}</strong><small>{pinned && <span className="pinned"><Pin size={12}/>置顶</span>}{artist}</small></div>
             <span className="tag">{language}</span>
+            {appearance && <button type="button" className="ask" aria-label={"点歌 " + title}
+              onClick={() => requestSong(id)}>点歌</button>}
           </li>
         ))}
       </ul>

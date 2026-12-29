@@ -127,12 +127,13 @@ function makeStrand(spec: Spec, delay: number): Strand {
 export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis {
   const $ = <T extends HTMLElement = HTMLElement>(selector: string) => hero.querySelector<T>(selector)!;
   const layer = $(".nou-strands"), back = $(".nou-back"), rain = $(".nou-rain"), soil = $(".nou-soil");
-  const figure = $<HTMLImageElement>(".nou-figure");
+  const figure = $<HTMLImageElement>(".nou-figure"), butterfly = $(".butterfly");
   const tag = $(".nou-tag"), tagText = $(".nou-tag strong"), copyButton = $<HTMLButtonElement>(".nou-copy"), copied = $(".nou-copied");
   const turner = $(".nou-turn"), count = $(".nou-turn b"), told = $(".nou-turn .nou-sr"), nextButton = $<HTMLButtonElement>(".nou-next");
   const still = matchMedia("(prefers-reduced-motion: reduce)");
 
-  let alive = true, received = 0, frame = 0, builtWidth = 0, builtHeight = 0, picked = "", pouring = false;
+  let alive = true, received = 0, frame = 0, builtWidth = 0, builtHeight = 0, picked = "";
+  let pendingSong: Song | null = null;
   let songs: Song[] = [], sky = SKY;
   // 所有歌分成几架，每架挂十来串。pages 只记位置，翻到哪架才挂哪架。
   let pages: Spec[][] = [], page = 0, sheet: Sheet | null = null, leaving: Sheet[] = [];
@@ -173,6 +174,10 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
     const width = box.width, floor = soil.getBoundingClientRect().top - box.top, narrow = width <= 760;
     const base = narrow ? clamp(24, width * 0.061, 31) : clamp(29, width * 0.027, 46);
     const rand = seeded(today() * 7919 + 11), all = shuffled(rand);
+    // 用未应用浮动动画的坐标，给掌心的蝴蝶留出上下摆动的空间。
+    const wingLeft = body.left - box.left + butterfly.offsetLeft;
+    const wingRight = wingLeft + butterfly.offsetWidth;
+    const wingTop = body.top - box.top + butterfly.offsetTop - butterfly.offsetHeight * 0.09;
     /** 以 x 为中心、宽 wide 的一串最多能挂多长 */
     const roomAt = (x: number, wide: number) => {
       const column = (px: number) => Math.floor(((px + box.left - body.left) * sky.length) / body.width);
@@ -180,14 +185,15 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
       for (let i = Math.max(0, column(x - wide / 2 - 4)); i <= Math.min(sky.length - 1, column(x + wide / 2 + 4)); i++) {
         y = Math.min(y, body.top - box.top + sky[i] * body.height);
       }
+      if (x + wide / 2 >= wingLeft - 5 && x - wide / 2 <= wingRight + 5) y = Math.min(y, wingTop);
       return Math.min(y - (narrow ? 14 : 22), floor * (narrow ? 0.81 : 0.685));
     };
 
     // 先定下每架挂几串、挂在哪里，长短错开
-    const margin = narrow ? Math.max(28, width * 0.09) : width * 0.065;
+    const margin = narrow ? Math.max(25, width * 0.09) : width * 0.048;
     const end = narrow ? width - margin
-      : clamp(width * 0.6, body.left - box.left + body.width * 0.54, width * 0.65) - width * 0.025;
-    const columns = narrow ? clamp(4, Math.floor((end - margin) / 58) + 1, 7) : clamp(5, Math.round(width / 181), 9);
+      : clamp(width * 0.54, body.left - box.left + body.width * 0.52, width * 0.62) - width * 0.025;
+    const columns = narrow ? clamp(4, Math.floor((end - margin) / 62) + 1, 7) : clamp(5, Math.round(width / 164), 9);
     const gap = (end - margin) / (columns - 1), lead = narrow ? 26 : 36;
     const slots = Array.from({ length: columns }, (_, i) => {
       const x = margin + gap * i;
@@ -247,9 +253,13 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
   }
 
   /** 挂上第 page 架 */
-  function open(delay: (spec: Spec) => number): Sheet {
+  function open(delay: (spec: Spec) => number, concealed = false): Sheet {
     const strands = pages[page].map(spec => makeStrand(spec, Math.round(delay(spec))));
     const el = document.createElement("div"), shade = shadows(strands);
+    if (concealed) {
+      el.dataset.watered = "";
+      for (const strand of strands) strand.el.hidden = true;
+    }
     strands[0].el.tabIndex = 0;
     el.append(...strands.map(strand => strand.el));
     layer.append(el);
@@ -260,7 +270,7 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
   }
 
   function build() {
-    const first = pages[page]?.[0]?.song.id;
+    const first = pendingSong?.id || picked || pages[page]?.[0]?.song.id;
     plan();
     layer.replaceChildren();
     back.replaceChildren();
@@ -270,6 +280,7 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
     if (!pages.length) return;
     page = Math.max(0, pages.findIndex(specs => specs.some(spec => spec.song.id === first)));
     sheet = open(() => Math.random() * 420);
+    if (pendingSong) sheet.el.dataset.slid = "";
     mark();
     hero.dataset.ready = "";
   }
@@ -311,9 +322,18 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
     one.el.inert = true;
     leaving.push(one);
   }
+  /** 连续翻页或翻页途中浇水时，先让当前架归位。 */
+  function settlePage(current: Sheet) {
+    for (const old of leaving) drop(old);
+    for (const el of [current.el, current.shade]) {
+      for (const animation of el.getAnimations()) animation.cancel();
+    }
+    current.el.dataset.slid = "";
+  }
   /** 沿着花架走一段：1 往后翻，-1 往前翻，翻到头接着从另一头来。 */
   function turn(dir: 1 | -1, focus = false) {
-    if (!sheet || pages.length < 2 || pouring) return;
+    if (!sheet || pages.length < 2 || pendingSong) return;
+    settlePage(sheet);
     const old = sheet;
     hideTag();
     page = (page + dir + pages.length) % pages.length;
@@ -322,18 +342,21 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
     if (focus) sheet.strands[dir > 0 ? 0 : sheet.strands.length - 1].el.focus({ preventScroll: true });
     if (still.matches) return drop(old);
     putAway(old);
-    const travel = dir * builtWidth, from = new DOMMatrix(getComputedStyle(old.el).transform).m41;
+    const travel = dir * builtWidth;
     const slide = (el: Element, start: number, end: number, more: Keyframe = {}) =>
       el.animate([{ transform: `translateX(${start}px)`, ...more }, { transform: `translateX(${end}px)` }],
         { duration: 680, easing: "cubic-bezier(.3,.75,.2,1)", fill: "both" });
-    const arrive = slide(sheet.el, from + travel, 0);
+    const arrive = slide(sheet.el, travel, 0);
     arrive.onfinish = () => arrive.cancel();
-    slide(old.el, from, -travel).onfinish = () => drop(old);
+    slide(old.el, 0, -travel).onfinish = () => drop(old);
     slide(sheet.shade, travel * 0.35, 0, { opacity: 0 });
     old.shade.animate({ opacity: 0, transform: `translateX(${-travel * 0.35}px)` }, { duration: 420, fill: "forwards" });
     // 架子一动，花串下端慢半拍，停下时再荡回来
     blow(() => dir * (3 + Math.random() * 1.8));
-    setTimeout(() => blow(() => -dir * (1.6 + Math.random())), 360);
+    const incoming = sheet;
+    setTimeout(() => {
+      if (sheet === incoming && !pendingSong) blow(() => -dir * (1.6 + Math.random()));
+    }, 360);
   }
   on($(".nou-prev"), "click", () => turn(-1));
   on(nextButton, "click", () => turn(1));
@@ -341,7 +364,7 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
   // 手指左右滑
   let touch: { x: number; y: number } | null = null;
   on(hero, "pointerdown", event => {
-    const onControls = (event.target as HTMLElement).closest(".nou-tag, .nou-soil");
+    const onControls = (event.target as HTMLElement).closest(".nou-tag, .nou-soil, .butterfly, .nou-fail");
     touch = event.pointerType !== "mouse" && !onControls ? { x: event.clientX, y: event.clientY } : null;
   });
   on(hero, "pointerup", event => {
@@ -356,10 +379,12 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
   let tabbed = false;
   on(document, "pointerdown", () => { tabbed = false; }, { capture: true });
   on(document, "keydown", event => {
+    if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
+    if (event.key === "Escape" && !tag.hidden) hideTag();
     if (event.key === "Tab") tabbed = true;
     const dir = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     const focused = document.activeElement as HTMLElement | null;
-    if (!dir || !sheet || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (!dir || !sheet || pendingSong || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (focused?.closest("input, textarea, select, [contenteditable]") || soil.getBoundingClientRect().bottom < 140) return;
     event.preventDefault();
     const index = sheet.strands.findIndex(strand => strand.el === focused), next = sheet.strands[index + dir];
@@ -377,7 +402,10 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
     for (const strand of sheet?.strands ?? []) strand.el.toggleAttribute("data-picked", strand.song.id === picked);
   }
   function hideTag() {
-    if (tag.contains(document.activeElement)) nextButton.focus({ preventScroll: true });
+    if (tag.contains(document.activeElement)) {
+      const target = turner.hidden ? $(".nou-soil .nou-water") : nextButton;
+      target.focus({ preventScroll: true });
+    }
     tag.hidden = true;
     picked = "";
     mark();
@@ -389,17 +417,6 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
     copied.textContent = "";
     copyButton.textContent = "复制点歌";
     tag.hidden = false;
-    // 吊牌的线从两串歌名之间穿过去
-    const left = tag.offsetLeft, middle = left + tag.offsetWidth / 2, strands = sheet?.strands ?? [];
-    let at = middle, near = Infinity;
-    strands.slice(1).forEach((strand, i) => {
-      const gap = (strands[i].x + strand.x) / 2;
-      if (gap > left + 40 && gap < left + tag.offsetWidth - 60 && Math.abs(gap - middle) < near) {
-        near = Math.abs(gap - middle);
-        at = gap;
-      }
-    });
-    tag.style.setProperty("--at", (at - left).toFixed(0) + "px");
     // 换歌时让吊牌重新落一次
     tag.style.animation = "none";
     void tag.offsetWidth;
@@ -408,7 +425,7 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
   on(layer, "click", event => {
     const button = (event.target as HTMLElement).closest("button");
     const strand = sheet?.strands.find(one => one.el === button);
-    if (!strand) return;
+    if (!strand || pendingSong) return;
     show(strand.song);
     blow(one => (one === strand ? 4 : 0));
   });
@@ -419,6 +436,10 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
       copyButton.textContent = "已复制";
       copied.textContent = "去直播间发弹幕吧。";
     } catch {
+      const range = document.createRange(), selection = window.getSelection();
+      range.selectNodeContents(tagText);
+      selection?.removeAllRanges();
+      selection?.addRange(range);
       copied.textContent = "请长按或选中文字复制";
     }
   });
@@ -438,45 +459,74 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
     void rain.offsetWidth;
     rain.dataset.on = "";
   }
+  /** 等待指定动画实际结束。重排、切到减少动态效果时动画可能被取消。 */
+  function strandMotion(el: HTMLElement, name: string) {
+    return Promise.allSettled(el.getAnimations()
+      .filter(animation => "animationName" in animation && animation.animationName === name)
+      .map(animation => animation.finished));
+  }
+
+  async function exchange(old: Sheet, incoming: Sheet, passes: (x: number) => number) {
+    putAway(old);
+    old.shade.animate({ opacity: 0 }, { duration: 900, fill: "forwards" });
+    incoming.shade.animate({ opacity: [0, 1] }, { duration: 900, delay: 300, fill: "backwards" });
+    // 长歌名可能跳过某些位置，按横坐标配对。先卸掉同一位置的旧歌名和歌手，再挂入新串。
+    const before = new Map(old.strands.map(strand => [strand.x, strand.el]));
+    const after = new Map(incoming.strands.map(strand => [strand.x, strand.el]));
+    const slots = new Set([...before.keys(), ...after.keys()]);
+    for (const [x, el] of before) {
+      el.style.animationDelay = Math.round(passes(x)) + "ms";
+      el.dataset.leaving = "";
+    }
+    await Promise.all([...slots].map(async x => {
+      const prev = before.get(x), next = after.get(x);
+      if (prev) await strandMotion(prev, "nou-lift");
+      else await wait(passes(x));
+      if (!alive || sheet !== incoming) return;
+      prev?.remove();
+      if (next) {
+        next.hidden = false;
+        await strandMotion(next, "nou-hang");
+      }
+    }));
+    drop(old);
+  }
+
   async function water() {
-    if (pouring) return;
+    if (pendingSong) return;
     if (!sheet) return openSongs();
-    pouring = true;
-    const hung = [...new Set(pages.flat().map(spec => spec.song))];
-    const others = hung.length > 1 ? hung.filter(song => song.id !== picked) : hung;
+    settlePage(sheet);
+    const others = songs.length > 1 ? songs.filter(song => song.id !== picked) : songs;
     const song = others[Math.floor(Math.random() * others.length)];
+    pendingSong = song;
+    layer.setAttribute("aria-busy", "true");
+    hideTag();
     const has = (specs: Spec[]) => specs.some(spec => spec.song.id === song.id);
     const target = has(pages[page]) ? page : pages.findIndex(has);
-    /** 云从左往右飘，走到 x 这里是什么时候 */
     const passes = (x: number) => 170 + (x / builtWidth) * 900;
-    let landed = 1050;
-    if (!still.matches) pour();
-    if (target === page) {
-      for (const strand of sheet.strands) {
-        setTimeout(() => blow(one => (one === strand ? (Math.random() - 0.5) * 9 : 0)), passes(strand.x));
-      }
-    } else {
-      // 这首在别的架上：云飘到哪里，哪里的旧花串收上去，新的长出来
-      const old = sheet;
-      hideTag();
-      page = target;
-      sheet = open(spec => passes(spec.x) + 190);
-      if (still.matches) drop(old);
-      else {
-        putAway(old);
-        for (const strand of old.strands) {
-          strand.el.style.animationDelay = Math.round(passes(strand.x)) + "ms";
-          strand.el.dataset.leaving = "";
+    try {
+      if (!still.matches) pour();
+      if (target === page || target < 0) {
+        if (!still.matches) {
+          for (const strand of sheet.strands) {
+            setTimeout(() => blow(one => (one === strand ? (Math.random() - 0.5) * 9 : 0)), passes(strand.x));
+          }
+          await wait(1050);
         }
-        old.shade.animate({ opacity: 0 }, { duration: 900, fill: "forwards" });
-        sheet.shade.animate({ opacity: [0, 1] }, { duration: 900, delay: 300, fill: "backwards" });
-        setTimeout(() => drop(old), 1500);
-        landed = Math.max(1050, passes(sheet.strands.find(strand => strand.song.id === song.id)!.x) + 190 + 480);
+      } else {
+        const old = sheet;
+        page = target;
+        sheet = open(() => 0, !still.matches);
+        if (still.matches) drop(old);
+        else await exchange(old, sheet, passes);
       }
+    } finally {
+      pendingSong = null;
+      if (alive) layer.removeAttribute("aria-busy");
     }
-    if (!still.matches) await wait(landed);
-    pouring = false;
-    if (alive) show(song);
+    // 浇水期间歌单可能刚好刷新，结果使用当前仍可点的版本。
+    const current = songs.find(item => item.id === song.id);
+    if (alive && current) show(current);
   }
   hero.querySelectorAll<HTMLButtonElement>(".nou-water").forEach(button => on(button, "click", () => void water()));
 
@@ -488,6 +538,11 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
     timer = window.setTimeout(build, 160);
   });
   resized.observe(hero);
+  on(figure, "load", () => {
+    if (!songs.length || !figure.naturalWidth) return;
+    sky = skyline(figure);
+    build();
+  });
   stops.push(() => resized.disconnect(), () => clearTimeout(timer));
 
   return {
@@ -499,12 +554,23 @@ export function mountTrellis(hero: HTMLElement, openSongs: () => void): Trellis 
       if (!alive || turnTo !== received || (sheet && sameSongs(songs, list))) return;
       const first = !sheet;
       songs = list;
+      if (picked) {
+        const current = songs.find(song => song.id === picked);
+        if (current) tagText.textContent = requestLine(current);
+        else hideTag();
+      }
       if (figure.naturalWidth) sky = skyline(figure);
       build();
-      if (first && !still.matches) setTimeout(() => blow(() => 1.6 + Math.random() * 2), 900);
+      if (first && !still.matches) {
+        const initial = sheet;
+        setTimeout(() => {
+          if (sheet === initial && !pendingSong) blow(() => 1.6 + Math.random() * 2);
+        }, 900);
+      }
     },
     stop() {
       for (const stop of stops) stop();
+      layer.removeAttribute("aria-busy");
     },
   };
 }
