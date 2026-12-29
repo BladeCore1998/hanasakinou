@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="112" height="112" viewBox="0 0 112 112" fill="none" stroke="#8e6eca" opacity=".115">
+ <path d="M0 0Q56 0 56 56Q56 0 112 0M0 0Q0 56 56 56Q0 56 0 112M112 0Q112 56 56 56Q112 56 112 112M0 112Q56 112 56 56Q56 112 112 112" stroke-width=".8"/>
+ <g id="leaf">
+   <path d="M56 56Q14 45 23 23Q45 14 56 56Z"/><path d="M52 52Q36 48 31 31Q46 36 52 52Z" fill="#b5a6eb" stroke="none"/>
+ </g>
+ <use xlink:href="#leaf" transform="rotate(90 56 56)"/><use xlink:href="#leaf" transform="rotate(180 56 56)"/><use xlink:href="#leaf" transform="rotate(270 56 56)"/>
+ <circle cx="56" cy="56" r="4" fill="#9060c5"/><path d="M0 49l6 7-6 7M112 49l-6 7 6 7M49 0l7 6 7-6M49 112l7-6 7 6" fill="#a077d4"/>
+</svg>
