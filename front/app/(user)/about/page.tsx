@@ -53,7 +53,7 @@ export default function About() {
           <LiveLink />
           <small>{tree.outfit}</small>
         </div>
-        <Image src="/nou/model.webp" width={844} height={1080} alt="花咲浓 2026 年的新衣模型" unoptimized preload />
+        <Image src="/nou/model.webp" width={844} height={1144} alt="花咲浓 2026 年的新衣模型" unoptimized preload />
         <Plaque />
       </section>
       <Rings />
