@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowUpRight } from "lucide-react";
 import Image from "next/image";
 import { useSyncExternalStore } from "react";
 import { hours, site } from "@/lib/content";
@@ -41,9 +40,10 @@ export function Hours() {
   const today = minute ? (Math.floor(beijing / 1440) + 4) % 7 : -1;
 
   return (
-    <section className="nou-hours">
+    <section className="nou-hours" id="nou-hours" aria-labelledby="hours-heading" tabIndex={-1}>
       <div>
-        <h2>周一定休</h2>
+        <em className="sup" lang="en">Live schedule</em>
+        <h2 id="hours-heading">直播日程</h2>
         <p className="nou-status">{minute ? status(today, (beijing % 1440) / 60) : "周二到周日开门。"}</p>
         <dl>
           {hours.slots.map(({ name, from, to }) => (
@@ -53,7 +53,7 @@ export function Hours() {
         <p>{hours.note}</p>
         <p className="nou-actions">
           <a className="nou-button" href={site.liveUrl} target="_blank" rel="noopener noreferrer">
-            去直播间乘凉<ArrowUpRight aria-hidden="true" />
+            进入直播间
           </a>
           <a className="nou-more" href={site.scheduleUrl} target="_blank" rel="noopener noreferrer">看本周日程表</a>
         </p>

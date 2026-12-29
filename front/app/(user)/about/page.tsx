@@ -21,39 +21,53 @@ function ring(radius: number, seed: number) {
 
 function Rings() {
   const rings = tree.rings.length * 2 - 1; // 每件事一圈粗的，中间隔一圈细的
-  const radius = (index: number) => 66 + 235 * index / (rings - 1);
+  const radius = (index: number) => 144 + 132 * index / Math.max(rings - 1, 1);
   return (
     <section className="nou-rings">
-      <h2>年轮</h2>
-      <svg viewBox="0 0 640 640" aria-hidden="true">
-        {Array.from({ length: rings }, (_, i) => (
-          <path key={i} className={i % 2 ? "nou-thin" : undefined} d={ring(radius(i), i / 2)} />
-        ))}
-        <circle className="nou-pith" cx={center} cy={center} r="26" />
-        {tree.rings.map(({ date, tag }, i) => {
-          const [x, y] = point(radius(i * 2), i, (i * 51 - 128) / 180 * Math.PI);
-          return <g key={date}><circle cx={x} cy={y} r="10" /><text x={x + 18} y={y + 9}>{tag}</text></g>;
-        })}
-      </svg>
-      <ol>
-        {tree.rings.map(({ date, text }) => <li key={date}><time>{date}</time>{text}</li>)}
-      </ol>
+      <div className="nou-events">
+        <em className="sup" lang="en">Memories</em>
+        <h2>年轮</h2>
+        <ol>
+          {tree.rings.map(({ date, text }) => <li key={date}><time>{date}</time>{text}</li>)}
+        </ol>
+      </div>
+      <div className="nou-memory" aria-hidden="true">
+        <svg viewBox="0 0 640 640" fill="none">
+          {Array.from({ length: rings }, (_, i) => (
+            <path key={i} className={i % 2 ? "nou-thin" : undefined} d={ring(radius(i), i / 2)} />
+          ))}
+          {tree.rings.map(({ date, tag }, i) => {
+            const angle = (i / tree.rings.length - 0.35) * Math.PI * 2;
+            const [x, y] = point(radius(i * 2), i, angle);
+            return (
+              <g key={date}>
+                <circle cx={x} cy={y} r="9" />
+                <text x={Math.max(73, Math.min(567, x))} y={y < center ? y - 20 : y + 44}>{tag}</text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
     </section>
   );
 }
 
 export default function About() {
   return (
-    <div className="nou">
+    <div className="nou nou-about">
       <section className="nou-me">
         <div>
+          <em className="sup" lang="en">{site.romanName}</em>
           <h1>关于我</h1>
           <p>{site.greeting}</p>
           <p>我在哔哩哔哩直播，开播时间不固定。来<Link href="/songs">歌单</Link>里挑一首喜欢的歌，或者试试随机点歌吧。</p>
           <LiveLink />
           <small>{tree.outfit}</small>
         </div>
-        <Image src="/nou/model.webp" width={844} height={1144} alt="花咲浓 2026 年的新衣模型" unoptimized preload />
+        <figure className="nou-portrait">
+          <Image src="/nou/portrait-2026.webp" width={1260} height={2048} unoptimized preload
+            alt="花咲浓 2026 年紫藤新衣立绘，银白发顶翘着一缕呆毛" />
+        </figure>
         <Plaque />
       </section>
       <Rings />
