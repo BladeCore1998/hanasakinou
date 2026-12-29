@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import type { Song } from "@/services/api";
 
 export function artwork(id: string) {
@@ -10,12 +10,14 @@ export function artwork(id: string) {
 }
 
 type Art = Pick<Song,"cover"|"release_id"> & Partial<Pick<Song,"id"|"cover_hash">>;
-export function SongCover({ song, preview }: { song: Art; preview?: string }) {
+/** place 是这首歌在歌单里的位置，新皮肤按它从 public/nou/garden/song-art.webp 的九格里取一张当默认封面。 */
+export function SongCover({ song, preview, place = 0 }: { song: Art; preview?: string; place?: number }) {
   const [failed, setFailed] = useState<string | null>(null);
   const src = preview || (song.cover_hash && song.id
     ? "/api/v1/songs/" + encodeURIComponent(song.id) + "/cover/" + song.cover_hash
     : song.release_id && artwork(song.release_id));
-  return <span className={"cover cover-" + song.cover}>
+  const cell = { "--col": place % 3 * 50 + "%", "--row": Math.floor(place % 9 / 3) * 50 + "%" } as CSSProperties;
+  return <span className={"cover cover-" + song.cover} style={cell}>
     {src && src !== failed && <Image src={src} alt="" width={50} height={50} unoptimized
       referrerPolicy="no-referrer" onError={() => setFailed(src)} />}
   </span>;

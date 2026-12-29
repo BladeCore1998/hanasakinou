@@ -3,7 +3,7 @@
   display: flex;
   align-items: center;
   min-height: 100svh;
-  background: white;
+  background: #fffaff url("/nou/garden/brocade.svg") center / 94px;
 }
 
 .art {
@@ -20,6 +20,15 @@
   position: relative;
   padding: 3rem 0 3rem 7vw;
   color: var(--nou-ink);
+}
+
+.copy::before {
+  content: "";
+  display: block;
+  width: 200px;
+  aspect-ratio: 320 / 72;
+  margin-bottom: 22px;
+  background: url("/nou/garden/garland.svg") center / contain no-repeat;
 }
 
 .signature {
@@ -46,16 +55,16 @@
   width: fit-content;
   height: 52px;
   padding: 0 24px;
-  border-radius: 0;
-  background: var(--nou-leaf);
-  color: var(--nou-ink);
+  border-radius: 14px;
+  background: linear-gradient(118deg, #6454bd, #513792);
+  color: white;
   font: 700 1rem/1 var(--sans);
   letter-spacing: 0;
   box-shadow: none;
 }
 
 .copy :global(.button):hover {
-  background: var(--nou-bud);
+  background: #432a81;
   color: white;
   transform: none;
 }
@@ -87,13 +96,18 @@
     padding: 1rem 1rem 3rem;
     text-align: center;
   }
+  .copy::before { display: none; }
   .copy h1 { font-size: 2.75rem; }
   .copy p { max-width: none; margin-bottom: 1.5em; }
 }
 
-/* 404 的插画左边留白，右边铺满藤紫，不用渐隐。 */
+/* 404 的插画铺满整屏，左边渐隐到花纹纸上，窄屏时改为下边渐隐。 */
 .art.lost {
   width: 100%;
   object-position: 100% 30%;
-  mask-image: none;
+  mask-image: linear-gradient(to right, transparent, black 41%);
+}
+
+@media (max-width: 580px), (max-aspect-ratio: 5/4) {
+  .art.lost { mask-image: linear-gradient(black 80%, transparent); }
 }

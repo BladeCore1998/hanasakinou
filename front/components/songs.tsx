@@ -27,6 +27,7 @@ export function Songs() {
   const offset = (page - 1) * pageSize;
   const visible = filtered.slice(offset, offset + pageSize);
   const chosen = filtered.find(song => song.id === pick);
+  const place = (id: string) => songs.findIndex(song => song.id === id); // 搜索和排序后封面不变
 
   function draw() {
     const pool = filtered.length > 1 ? filtered.filter(song => song.id !== pick) : filtered;
@@ -64,7 +65,7 @@ export function Songs() {
         </button>
       </div>
       {chosen && <div className="picked" aria-live="polite">
-        <SongCover song={chosen} />
+        <SongCover song={chosen} place={place(chosen.id)} />
         <div className="pick-copy"><small>今天就听这首</small>
           <strong>点歌 {chosen.title} - {chosen.artist}</strong>
           {copyStatus && <small role="status">{copyStatus}</small>}
@@ -79,7 +80,7 @@ export function Songs() {
       <ul>
         {visible.map(({ id, title, artist, language, cover, release_id, pinned, cover_hash }) => (
           <li className="song" key={id}>
-            <SongCover song={{id, cover, release_id, cover_hash}} />
+            <SongCover song={{id, cover, release_id, cover_hash}} place={place(id)} />
             <div><strong>{title}</strong><small>{pinned && <span className="pinned"><Pin size={12}/>置顶</span>}{artist}</small></div>
             <span className="tag">{language}</span>
           </li>
