@@ -6,12 +6,13 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactElement } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { ArrowRight, ArrowUpRight, BookOpen, Clock3, Flame, Gamepad2, Upload, FolderOpen, ImagePlus, UserRound, X, Play, Share2 } from "lucide-react";
+import { defaultCover } from "@/lib/content";
 import { useViewer } from "@/services/api";
 import { Pagination } from "@/components/song-tools";
 import { listGames, decide, editDetails, removeVersion, type Game, type GameSort, type GameView, type VersionSummary } from "@/services/games";
 import { Player } from "./player";
 import { GameLike } from "./like";
-import { GameShare, defaultCover } from "./share";
+import { GameShare } from "./share";
 import { upload } from "./upload";
 import { LocalPreview, preparePreview, type Preview } from "./local-preview";
 

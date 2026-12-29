@@ -34,42 +34,230 @@ for (const [width, height] of [[1440, 950], [390, 844], [768, 1024]]) {
     await expect(page).toHaveTitle(/花咲浓Official/);
     await expect(page.locator("h1")).toHaveText("花咲浓Official");
     await expect(page.getByText(/直播日程|虚拟主播/)).toHaveCount(0);
-    const cards = page.getByRole("navigation", { name: "首页入口" });
-    await expect(cards.getByRole("link")).toHaveCount(3);
-    await expect(cards.getByRole("link", { name: /歌单/ })).toHaveAttribute("href", "/songs");
-    await expect(cards.getByRole("link", { name: /小游戏/ })).toHaveAttribute("href", "/games");
-    const live = cards.getByRole("link", { name: /直播间/ });
-    await expect(live).toHaveAttribute("href", liveUrl);
-    await expect(live).toHaveAttribute("target", "_blank");
+    await expect(page.locator(".nou-strand").first()).toBeVisible();
+    const entries = page.getByRole("navigation", { name: "首页入口" });
+    await expect(entries.getByRole("link")).toHaveText(["直播间", "B 站空间", "歌单", "小游戏", "关于我"]);
+    await expect(entries.getByRole("link", { name: "歌单" })).toHaveAttribute("href", "/songs");
+    await expect(entries.getByRole("link", { name: "小游戏" })).toHaveAttribute("href", "/games");
+    await expect(entries.getByRole("link", { name: "关于我" })).toHaveAttribute("href", "/about");
+    for (const live of await page.getByRole("link", { name: /直播间/ }).all()) {
+      await expect(live).toHaveAttribute("href", liveUrl);
+      await expect(live).toHaveAttribute("target", "_blank");
+    }
     await expect(page.locator("header nav a")).toHaveText(["首页", "歌单", "小游戏"]);
-    await expect(page.getByRole("link", {name: "关于我"})).toHaveAttribute("href","/about");
-    await expect(page.locator("main .song")).toHaveCount(0);
-    await expect(page.getByText("樱花草")).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.screenshot({ path: testInfo.outputPath("home-" + width + ".png"), fullPage: true, animations: "disabled" });
   });
 }
 
-test("首页背景动效遵循系统减少动态效果设置", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+test("首页花架挂出整张歌单，能翻页、点歌、复制和浇水抽歌", async ({ page, context }, testInfo) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const loaded = page.waitForResponse("**/api/v1/catalog");
   await page.goto("/");
-  const main = page.getByRole("main");
-  await expect(main.getByRole("switch", { name: "背景动效" })).toHaveCount(0);
-  await expect.poll(() => main.evaluate(element =>
-    element.getAnimations({ subtree: true }).some(animation => animation.effect?.getTiming().iterations === Infinity)
-  )).toBe(true);
+  const { songs } = await (await loaded).json() as { songs: { title: string; artist: string }[] };
+  const strands = page.locator(".nou-strand");
+  await expect(strands.first()).toBeVisible();
 
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect.poll(() => main.evaluate(element => element.getAnimations({ subtree: true }).length)).toBe(0);
-  await expect(main.getByRole("link", { name: /歌单/ })).toBeVisible();
+  // 每架挂几首，一架架翻过去，整张歌单都出现过。
+  const next = page.getByRole("button", { name: "看后面的歌" });
+  const count = page.locator(".nou-turn b");
+  const total = Number((await count.innerText()).split("/")[1]);
+  expect(total).toBeGreaterThan(1);
+  const seen = new Set<string>();
+  for (let turn = 1; turn <= total; turn++) {
+    await expect(count).toHaveText(turn + "/" + total);
+    await expect(page.locator(".nou-strands > div")).toHaveCount(1);
+    for (const strand of await strands.all()) seen.add((await strand.getAttribute("aria-label"))!);
+    await next.click();
+  }
+  expect([...seen].sort()).toEqual([...new Set(songs.map(song => "点歌 " + song.title + "，" + song.artist))].sort());
+  await expect(count).toHaveText("1/" + total);
+  await page.keyboard.press("ArrowLeft");
+  await expect(count).toHaveText(total + "/" + total);
+  await page.keyboard.press("ArrowRight");
+  await expect(count).toHaveText("1/" + total);
+  await expect(page.locator(".nou-strands > div")).toHaveCount(1);
+
+  await strands.nth(1).click();
+  const result = page.locator(".nou-tag strong");
+  const [title, artist] = (await strands.nth(1).getAttribute("aria-label"))!.slice(3).split("，");
+  await expect(result).toHaveText("点歌 " + title + " - " + artist);
+  await page.getByRole("button", { name: "复制点歌" }).click();
+  await expect(page.getByRole("button", { name: "已复制" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("点歌 " + title + " - " + artist);
+  await page.screenshot({ path: testInfo.outputPath("picked.png") });
+
+  await page.getByRole("button", { name: "再浇一次" }).click();
+  await expect(result).not.toHaveText("点歌 " + title + " - " + artist);
+  await expect(page.locator(".nou-strand[data-picked]")).toHaveCount(1);
+  await page.getByRole("button", { name: "关闭点歌结果" }).click();
+  await expect(result).toBeHidden();
+  await expect(page.locator(".nou-strand[data-picked]")).toHaveCount(0);
 });
 
-test("用户页共用导航栏背景图", async ({ page }) => {
-  for (const path of ["/", "/songs", "/games", "/about", "/account"]) {
+test("过长的歌名在花架上收短，吊牌给出全名", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const title = "那些年我们一起听过的歌后来都去了哪里呢".repeat(3);
+  const song = {
+    id: "long", title, artist: "很长很长很长很长的乐队名字", language: "中文", position: 1, pinned: false,
+    published: true, cover_hash: null, cover: 1, demo: false, release_id: null,
+  };
+  await page.route("**/api/v1/catalog", route => route.fulfill({ json: { songs: [song] } }));
+  await page.goto("/");
+  const strand = page.getByRole("button", { name: "点歌 " + title });
+  await expect(strand).toHaveText(/^那些年.*….*…$/);
+  await strand.click();
+  await expect(page.locator(".nou-tag strong")).toHaveText("点歌 " + title + " - " + song.artist);
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test("系统设为减少动态效果时，花架直接换页，浇水直接出结果", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  // 按钮变色的过渡不算
+  const moving = () => page.getByRole("main").evaluate(element =>
+    element.getAnimations({ subtree: true }).filter(animation => !(animation instanceof CSSTransition)).length);
+  await expect(page.locator(".nou-strand").first()).toBeVisible();
+  expect(await moving()).toBe(0);
+  await page.getByRole("button", { name: "看后面的歌" }).click();
+  await expect(page.locator(".nou-turn b")).toHaveText(/^2\//);
+  await expect(page.locator(".nou-strands > div")).toHaveCount(1);
+  expect(await moving()).toBe(0);
+  await page.getByRole("button", { name: "浇水点歌" }).click();
+  await expect(page.getByText("今天就听这首")).toBeVisible();
+  expect(await moving()).toBe(0);
+});
+
+for (const [time, status, day] of [
+  ["2026-12-28T20:00:00+08:00", "今天周一，小树定休。明天下午两点再来。", "周一"],
+  ["2026-12-29T09:30:00+08:00", "今天周二，平时下午两点开播。", "周二"],
+  ["2026-12-30T18:00:00+08:00", "今天周三，下午场收了，平时晚上九点再开。", "周三"],
+  ["2027-01-03T23:59:00+08:00", "今天周日，平时这会儿正在播，进去看看。", "周日"],
+]) {
+  test("首页按北京时间说明开门时段 " + day, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(time));
+    await page.goto("/");
+    await expect(page.getByText(status)).toBeVisible();
+    await expect(page.locator(".nou-noren [aria-current]")).toHaveText(new RegExp("^" + day));
+  });
+}
+
+test("首页列出最热门的五款小游戏，读取失败时保留大厅入口", async ({ page }) => {
+  const url = "**/api/v1/games?*";
+  const items = Array.from({ length: 7 }, (_, index) => ({
+    id: "g" + index, version: String(index), version_number: 1, title: "游戏" + index, description: "", reason: "",
+    state: "approved", created: 1, live: true, author_nickname: null, play_count: 1200 - index,
+    cover_url: index ? "/spring.webp" : null,
+  }));
+  await page.route(url, route => {
+    expect(new URL(route.request().url()).searchParams.get("sort")).toBe("popular");
+    return route.fulfill({ json: { page: 1, size: 9, total: 12, items } });
+  });
+  await page.goto("/");
+  const cards = page.locator(".nou-games a[href^='/games?game=']");
+  await expect(cards).toHaveCount(5);
+  await expect(cards.first()).toHaveAttribute("href", "/games?game=g0");
+  await expect(cards.first()).toContainText("1,200 次游玩");
+  await expect(cards.first().locator("img")).toHaveAttribute("src", "/nou/game-cover.webp");
+  await expect(page.getByText("12 款社区作品")).toBeVisible();
+
+  await page.unroute(url);
+  await page.route(url, route => route.fulfill({ status: 503, json: { detail: "unavailable" } }));
+  await page.reload();
+  await expect(page.locator(".nou-games [aria-busy]")).toHaveCount(0);
+  await expect(cards).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "去大厅看全部" })).toHaveAttribute("href", "/games");
+});
+
+test("用户页共用花架页头，当前页只把字高亮", async ({ page }) => {
+  for (const [path, current] of [["/", "首页"], ["/songs", "歌单"], ["/games", "小游戏"], ["/about"], ["/account"]]) {
     await page.goto(path);
-    const background = await page.locator(".site-header").evaluate(header => getComputedStyle(header).backgroundImage);
-    expect(background, path).toContain("/wisteria/header.webp");
+    await expect(page.locator(".site-header"), path).toHaveCSS("background-color", "rgb(37, 16, 77)");
+    const active = page.locator(".site-header nav a[aria-current]");
+    await expect(active).toHaveText(current ? [current] : []);
+    if (!current) continue;
+    await expect(active).toHaveCSS("color", "rgb(222, 242, 94)");
+    expect(await active.evaluate(link => getComputedStyle(link, "::after").content)).toBe("none");
   }
+});
+
+test("页脚能回到旧版并记住选择，也能换回新版", async ({ page }) => {
+  const header = page.locator(".site-header");
+  await page.goto("/songs");
+  await expect(header).toHaveClass(/nou-header/);
+  await page.getByRole("button", { name: "回到旧版" }).click();
+  await expect(header).not.toHaveClass(/nou-header/);
+  await expect(page).toHaveURL("/songs");
+  await expect(page.locator("header nav a[aria-current]")).toHaveText("歌单");
+  await expect(page.locator("li.song").first()).toBeVisible();
+
+  // 站内跳转、重新打开都留在旧版，地址不变。
+  await page.getByRole("link", { name: "首页", exact: true }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("navigation", { name: "首页入口" }).getByRole("link")).toHaveCount(3);
+  await page.getByRole("link", { name: "关于我" }).click();
+  await expect(page).toHaveURL("/about");
+  await expect(page.getByRole("heading", { name: site.name, exact: true })).toBeVisible();
+  await page.goto("/games");
+  await expect(page.getByRole("heading", { name: "小游戏大厅" })).toBeVisible();
+  await expect(header).toHaveCSS("background-image", /wisteria\/header\.webp/);
+
+  await page.getByRole("button", { name: "换到新版" }).click();
+  await expect(header).toHaveClass(/nou-header/);
+  await page.goto("/");
+  await expect(page.locator(".nou-strand").first()).toBeVisible();
+});
+
+test.describe("旧版", () => {
+  test.beforeEach(({ context, baseURL }) => context.addCookies([{ name: "skin", value: "classic", url: baseURL! }]));
+
+  for (const [width, height] of [[1440, 950], [390, 844], [768, 1024]]) {
+    test("旧版首页布局 " + width, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      await expect(page.getByRole("heading", { name: site.name })).toBeVisible();
+      await expect(page).toHaveTitle(/花咲浓Official/);
+      await expect(page.locator("h1")).toHaveText("花咲浓Official");
+      await expect(page.getByText(/直播日程|虚拟主播/)).toHaveCount(0);
+      const cards = page.getByRole("navigation", { name: "首页入口" });
+      await expect(cards.getByRole("link")).toHaveCount(3);
+      await expect(cards.getByRole("link", { name: /歌单/ })).toHaveAttribute("href", "/songs");
+      await expect(cards.getByRole("link", { name: /小游戏/ })).toHaveAttribute("href", "/games");
+      const live = cards.getByRole("link", { name: /直播间/ });
+      await expect(live).toHaveAttribute("href", liveUrl);
+      await expect(live).toHaveAttribute("target", "_blank");
+      await expect(page.locator("header nav a")).toHaveText(["首页", "歌单", "小游戏"]);
+      await expect(page.getByRole("link", {name: "关于我"})).toHaveAttribute("href","/about");
+      await expect(page.locator("main .song")).toHaveCount(0);
+      await expect(page.getByText("樱花草")).toHaveCount(0);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await page.screenshot({ path: testInfo.outputPath("classic-home-" + width + ".png"), fullPage: true, animations: "disabled" });
+    });
+  }
+
+  test("旧版首页背景动效遵循系统减少动态效果设置", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/");
+    const main = page.getByRole("main");
+    await expect(main.getByRole("switch", { name: "背景动效" })).toHaveCount(0);
+    await expect.poll(() => main.evaluate(element =>
+      element.getAnimations({ subtree: true }).some(animation => animation.effect?.getTiming().iterations === Infinity)
+    )).toBe(true);
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect.poll(() => main.evaluate(element => element.getAnimations({ subtree: true }).length)).toBe(0);
+    await expect(main.getByRole("link", { name: /歌单/ })).toBeVisible();
+  });
+
+  test("旧版用户页共用导航栏背景图", async ({ page }) => {
+    for (const path of ["/", "/songs", "/games", "/about", "/account"]) {
+      await page.goto(path);
+      const background = await page.locator(".site-header").evaluate(header => getComputedStyle(header).backgroundImage);
+      expect(background, path).toContain("/wisteria/header.webp");
+    }
+  });
 });
 
 test("按歌名搜索并显示匹配结果", async ({ page }) => {
@@ -93,29 +281,33 @@ test("用户页面与管理入口可访问", async ({ page }) => {
   await expect(page).toHaveURL("/songs");
   await page.goto("/schedule");
   await expect(page).toHaveURL("/");
-  await page.getByRole("link", { name: "关于我" }).click();
+  await page.getByRole("link", { name: "关于我" }).first().click();
+  await expect(page).toHaveURL("/about");
+  await expect(page.getByRole("heading", { name: "关于我", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "进入直播间" })).toHaveAttribute("href", liveUrl);
-  await expect(page.getByRole("heading", { name: site.name, exact: true })).toBeVisible();
 });
 
-test("首页卡片直达小游戏", async ({ page }) => {
+test("首页入口直达小游戏", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("main").getByRole("link", { name: /小游戏/ }).click();
   await expect(page).toHaveURL(/\/games$/);
   await expect(page.getByRole("heading", { name: "小游戏大厅" })).toBeVisible();
 });
 
-test("首页不读取歌单，进入歌单后可重试失败请求", async ({ page }) => {
+test("歌单读取失败时，首页和歌单页都能重试", async ({ page }) => {
   const url = "**/api/v1/catalog";
-  let requests = 0;
-  await page.route(url, route => {
-    requests++;
-    return route.fulfill({ status: 503, json: { detail: "unavailable" } });
-  });
+  const fail = () => page.route(url, route => route.fulfill({ status: 503, json: { detail: "unavailable" } }));
+  await fail();
   await page.goto("/");
-  await expect(page.getByRole("main").getByRole("link", { name: /直播间/ })).toHaveAttribute("href", liveUrl);
-  expect(requests).toBe(0);
-  await page.getByRole("main").getByRole("link", { name: /歌单/ }).click();
+  await expect(page.getByText("歌单没有读到。")).toBeVisible();
+  await expect(page.locator(".nou-live")).toHaveAttribute("href", liveUrl);
+  await page.unroute(url);
+  await page.getByRole("button", { name: "重新加载" }).click();
+  await expect(page.getByRole("button", { name: "点歌 樱花草，Sweety" })).toBeVisible();
+  await expect(page.getByText("歌单没有读到。")).toHaveCount(0);
+
+  await fail();
+  await page.goto("/songs");
   await expect(page.getByText("重新加载")).toBeVisible();
   await page.unroute(url);
   await page.getByText("重新加载").click();

@@ -1,0 +1,71 @@
+/* 新皮肤「一架紫藤」的字体和颜色。只有声明，不改任何页面的外观。 */
+
+/* 歌名宋：思源宋体按用字裁剪后改名。a 是站内现有的标题和歌名，b 是其余常用汉字，kana 是日文假名，
+   出现 a 里没有的字时浏览器才会下载 b 或 kana。重新裁剪见 art/README.md。 */
+@font-face {
+  font-family: "Nou Song";
+  src: url(/fonts/nou-song-b.woff2) format("woff2");
+  font-weight: 500 900;
+  font-display: swap;
+  unicode-range: U+4E00-9FFF;
+}
+@font-face {
+  font-family: "Nou Song";
+  src: url(/fonts/nou-song-kana.woff2) format("woff2");
+  font-weight: 500 900;
+  font-display: swap;
+  unicode-range: U+3005-3007, U+301C, U+3040-30FF;
+}
+@font-face {
+  font-family: "Nou Song";
+  src: url(/fonts/nou-song-a.woff2) format("woff2");
+  font-weight: 500 900;
+  font-display: swap;
+  unicode-range:
+    U+20-7E, U+B7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+3001-3002, U+300A-300D, U+4E00, U+4E03,
+    U+4E09-4E0B, U+4E0D-4E0E, U+4E16, U+4E22, U+4E24, U+4E2A, U+4E2D, U+4E32, U+4E3A-4E3B, U+4E48, U+4E4B, U+4E4E,
+    U+4E50, U+4E58, U+4E5D, U+4E5F-4E60, U+4E86, U+4E8B-4E8C, U+4E8E, U+4E91, U+4E94, U+4EA7, U+4EAB-4EAC, U+4EB2,
+    U+4EBA, U+4EC0, U+4ECA, U+4ED6, U+4EEC, U+4EF6, U+4F11, U+4F1A, U+4F20, U+4F24, U+4F4F, U+4F60, U+4F7F, U+4FDD,
+    U+4FEE, U+5014, U+504F, U+505A, U+50CF, U+513F, U+5141, U+5144, U+5148, U+514B, U+5165, U+516B-516D, U+5173,
+    U+5176, U+517B, U+518D, U+5192, U+5199, U+51AC, U+51B7, U+51C6, U+51C9, U+51CC, U+51FA, U+5206, U+521D, U+522B,
+    U+5230, U+5236, U+524D, U+5267, U+529B, U+52A0, U+52A8, U+52C7, U+52D2, U+52FE, U+5305, U+5317, U+533A, U+533F,
+    U+5341, U+5343, U+5348, U+534A, U+534E, U+5355, U+5357, U+535C, U+5360, U+536B, U+5385, U+53BB, U+53CB-53CC,
+    U+53D1, U+53D6-53D7, U+53E4, U+53EA, U+53EF-53F0, U+53F3, U+53F7, U+5408, U+540D-540E, U+5411, U+5427, U+542C,
+    U+5438, U+5440, U+545C, U+5468, U+547C, U+548C, U+54B2, U+54D4, U+54E9-54EA, U+5531, U+559C, U+56DB, U+56DE,
+    U+56F4, U+56FA, U+5723, U+5728, U+5730, U+573A, U+5766, U+5782, U+5854, U+586B, U+5883, U+5907, U+590D, U+590F,
+    U+5915, U+591A, U+591C, U+5927, U+5929-592A, U+592D, U+5931, U+5934, U+5947, U+5954, U+5979, U+597D, U+5982,
+    U+5999, U+59B9, U+59CB, U+59EC, U+5B57-5B58, U+5B64, U+5B66, U+5B81, U+5B89, U+5B8C, U+5B9A, U+5BC2, U+5BC6,
+    U+5BDE, U+5BF9, U+5C06, U+5C0F, U+5C11, U+5C16, U+5C31, U+5C40, U+5C42, U+5C5E, U+5C71, U+5DE6, U+5DF2, U+5E03,
+    U+5E08, U+5E26, U+5E2E, U+5E38, U+5E73-5E74, U+5EA6, U+5EFA, U+5F00, U+5F3A, U+5F53, U+5F55, U+5F80, U+5F88,
+    U+5FC3, U+5FEB, U+5FF5, U+6000-6001, U+604B, U+60C5, U+60DC, U+60F3, U+610F, U+613F, U+6162, U+61BE, U+61C2,
+    U+620F-6212, U+6216, U+623F, U+624B, U+6253, U+626B, U+627E, U+6295, U+62A4, U+62AC, U+62B1, U+62C9, U+62DB,
+    U+62E5, U+62FC, U+62FF, U+6307, U+6311, U+634F, U+6362, U+6392, U+63A5, U+63A8, U+63E1, U+6447, U+64AD, U+64C2,
+    U+6536, U+6545, U+6570, U+6587, U+6599, U+65B0, U+65B9, U+65E0, U+65E5, U+65E9, U+65F6, U+660E, U+662F, U+6635,
+    U+665A, U+6668, U+6682, U+6696, U+66F2, U+66F4, U+6708-6709, U+670B, U+670D, U+671F, U+672C, U+673A, U+6740,
+    U+6765, U+677F, U+679C, U+67D4, U+67E5, U+6811, U+6843, U+6863, U+6865, U+68A6, U+68C0, U+699C, U+6A21, U+6A2A,
+    U+6B21-6B22, U+6B27, U+6B4C, U+6B62-6B64, U+6C14, U+6C34, U+6C99, U+6CA1, U+6CEA, U+6D0B, U+6D32, U+6D3B,
+    U+6D47, U+6D53, U+6D77, U+6D88, U+6E05, U+6E10, U+6E29, U+6E38, U+6F02, U+706D, U+70B9, U+70DF, U+7136, U+719F,
+    U+7231, U+7248, U+724C, U+738B, U+73A9, U+73AF-73B0, U+7403, U+751F, U+7528, U+7531, U+754C, U+75DB,
+    U+767D-767E, U+7684, U+76EE, U+76F4, U+76F8, U+770B, U+771F-7720, U+7740, U+77E5, U+7801, U+793E, U+79C1,
+    U+79CD, U+79D1-79D2, U+79D8, U+79F0, U+7A0B, U+7A3F, U+7A7A, U+7A7F, U+7A81, U+7AD9, U+7B11, U+7B14, U+7B2C,
+    U+7BAD, U+7BB1, U+7D2B, U+7D2F, U+7EAA, U+7EAF, U+7EB1, U+7ED3, U+7EDD, U+7EDF, U+7EE7, U+7EED, U+7F13, U+7F16,
+    U+7F51, U+7FD4, U+7FFB, U+8001, U+8005, U+80C6, U+80FD, U+81EA, U+82B1, U+82E5, U+8361, U+83C7, U+843D, U+85E4,
+    U+8776, U+884C, U+8863, U+8868, U+88AB, U+897F, U+8981, U+89C1, U+89E3, U+8A93, U+8BA1, U+8BA9, U+8BB8, U+8BBE,
+    U+8BD5, U+8BDE, U+8BE1-8BE2, U+8BF4, U+8BF7, U+8BFB, U+8C46, U+8D25-8D26, U+8D44, U+8D70, U+8D77, U+8D8A,
+    U+8DB3, U+8DEF, U+8EAB, U+8F6E, U+8F7D, U+8F91, U+8FAB, U+8FC7, U+8FD9, U+8FDB, U+8FDE-8FDF, U+8FF9, U+9002,
+    U+9009, U+901F, U+9047, U+9053, U+9057, U+90A3, U+914D, U+9178, U+918B, U+9192, U+91CC-91CD, U+94F6, U+9501,
+    U+952E, U+957F, U+95E8, U+95ED-95EE, U+95F4, U+9664, U+9669, U+968F, U+96BE, U+96E8, U+9759, U+9762, U+97F3,
+    U+9875, U+9886, U+9898, U+98CE, U+98DE, U+9996, U+9A6C, U+9A91, U+9B3C, U+9B54, U+9C7C, U+9EBB, U+9EC4, U+9F84,
+    U+FF01, U+FF08-FF09, U+FF0C, U+FF1A-FF1B, U+FF1F;
+}
+
+:root {
+  --nou-violet: #7765d6; /* 藤紫：大面积底色，白字 4.5:1 */
+  --nou-ink: #25104d; /* 茄墨：正文、花架、小游戏的底 */
+  --nou-leaf: #def25e; /* 嫩叶：主按钮、选中、今天 */
+  --nou-mist: #ebe6ff; /* 淡藤：输入框、次要底色 */
+  --nou-bud: #4f3bb0; /* 花蕾：白底上的链接和次要强调 */
+  --nou-dust: #cfc4ff; /* 深底上的次要文字 */
+  --nou-song: "Nou Song", "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+  --nou-gutter: max(20px, 5vw);
+}

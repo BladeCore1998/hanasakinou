@@ -66,6 +66,7 @@ services:
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       MAINTENANCE: ${MAINTENANCE:-true}
+      SKIN: ${SKIN:-}
     restart: unless-stopped
     stop_grace_period: 20s
     healthcheck:

@@ -2,6 +2,8 @@
 
 使用内置 ImageGen 生成，人物参考[低跟花扣鞋版设定图](../花咲浓-角色设定图-低跟花扣鞋版.png)。此目录保留 PNG 原图，网页使用 [WebP 版本](../../../front/public/wisteria/)。
 
+2026-12-29 新增[一架紫藤](../nou/README.md)后，这里的插画用于旧版前台、管理后台、检修页、分享海报和站点头像。not-found 和 game-cover 两张已由新插画代替，保留备用。
+
 | 原图 | 网页文件 | 使用位置 |
 | --- | --- | --- |
 | [header.png](header.png) · 2172 × 724 | [header.webp](../../../front/public/wisteria/header.webp) | 首页导航背景。两侧为紫藤花穗，中间留给导航文字 |

@@ -1,0 +1,104 @@
+[WebServer] warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+[WebServer] $ next start --hostname 127.0.0.1 --port 13001
+[WebServer] $ next start --hostname 127.0.0.1 --port 13002
+
+Running 70 tests using 1 worker
+
+  ✓   1 tests/account.spec.ts:4:3 › 邮箱注册更换邮箱后清空旧验证码并允许重新发送 (1.4s)
+  ✓   2 tests/account.spec.ts:4:3 › 忘记密码？更换邮箱后清空旧验证码并允许重新发送 (1.0s)
+  ✓   3 tests/account.spec.ts:22:1 › 后台登录插画与找回密码适配桌面和手机 (1.4s)
+  ✓   4 tests/account.spec.ts:40:1 › 管理员发布、前台读取和退出 (2.6s)
+  ✓   5 tests/analytics.spec.ts:3:1 › 仅登录后台的管理员能查看访问量，前台访问更新趋势 (2.6s)
+  ✓   6 tests/analytics.spec.ts:50:1 › 普通账号直达数据分析页不会请求后台统计 (602ms)
+  ✓   7 tests/analytics.spec.ts:62:1 › 全部保留早期累计和超过 30 天的记录，可按月查看每日明细 (1.7s)
+  ✓   8 tests/game-guide.spec.ts:10:1 › 游客从大厅查看开发指南、复制示例和下载 Markdown (1.1s)
+  ✓   9 tests/game-guide.spec.ts:40:1 › 手机目录能跳到每个章节，代码和表格不撑宽页面 (1.5s)
+  ✓  10 tests/game-guide.spec.ts:60:1 › 填表后可另开指南，下载的 HTML 能在本地试玩中完成一局 (3.9s)
+  ✓  11 tests/game-player.spec.ts:3:1 › 账号 SDK 隔离预览、授权资料、同步进度并保护云存档 (5.9s)
+  ✓  12 tests/game-share.spec.ts:21:1 › 海报压缩后仍可扫码，与 QQ 和复制链接一致，支持下载、放大和关闭 (1.2s)
+  ✓  13 tests/game-share.spec.ts:64:1 › 系统分享优先转发图片，链接和取消分享不丢失当前游戏 (795ms)
+  ✓  14 tests/game-share.spec.ts:84:1 › 封面损坏、无法直接分享或写剪贴板时仍可保存海报并手动复制 (874ms)
+  ✓  15 tests/game-share.spec.ts:101:1 › 图片导出失败时仍能通过系统转发固定链接 (778ms)
+  ✓  16 tests/game-upload.spec.ts:6:1 › 下架申请完成前切到投稿审核，空列表刷新后仍能显示 (728ms)
+  ✓  17 tests/game-upload.spec.ts:42:1 › 小游戏分页、切换分类和删除末页最后一条投稿 (894ms)
+  ✓  18 tests/game-upload.spec.ts:87:1 › 缺少游戏封面时展示默认插画，选择和移除自定义封面会更新预览 (762ms)
+  ✓  19 tests/game-upload.spec.ts:111:1 › HTML 草稿、预览、审核、SDK 记分和成就、ZIP 更新与下架 (8.7s)
+  ✘  20 tests/game-upload.spec.ts:284:1 › 手机端本地试玩目录，加载相对路径模块和数据，提示缺失文件与脚本错误 (30.1s)
+  ✓  21 tests/game-upload.spec.ts:341:1 › 封面与作者昵称随游戏展示，修改资料后重新审核上架 (3.7s)
+  ✓  22 tests/game-upload.spec.ts:418:1 › 游戏加载显示已读大小、总大小与百分比，失败后可重新加载 (3.5s)
+  ✓  23 tests/site.spec.ts:6:1 › 全站访问量按前台页面记录，排序和后台不计入 (1.8s)
+  ✓  24 tests/site.spec.ts:30:3 › 首页布局 1440 (1.5s)
+  ✓  25 tests/site.spec.ts:30:3 › 首页布局 390 (990ms)
+  ✓  26 tests/site.spec.ts:30:3 › 首页布局 768 (1.2s)
+  ✓  27 tests/site.spec.ts:53:1 › 首页花架挂出整张歌单，能翻页、点歌、复制和浇水抽歌 (5.4s)
+  ✓  28 tests/site.spec.ts:99:1 › 过长的歌名在花架上收短，吊牌给出全名 (1.6s)
+  ✓  29 tests/site.spec.ts:115:1 › 系统设为减少动态效果时，花架直接换页，浇水直接出结果 (808ms)
+  ✓  30 tests/site.spec.ts:139:3 › 首页按北京时间说明开门时段 周一 (769ms)
+  ✓  31 tests/site.spec.ts:139:3 › 首页按北京时间说明开门时段 周二 (766ms)
+  ✓  32 tests/site.spec.ts:139:3 › 首页按北京时间说明开门时段 周三 (799ms)
+  ✓  33 tests/site.spec.ts:139:3 › 首页按北京时间说明开门时段 周日 (812ms)
+  ✓  34 tests/site.spec.ts:147:1 › 首页列出最热门的五款小游戏，读取失败时保留大厅入口 (1.2s)
+  ✓  35 tests/site.spec.ts:174:1 › 用户页共用花架页头，当前页只把字高亮 (1.5s)
+  ✓  36 tests/site.spec.ts:186:1 › 页脚能回到旧版并记住选择，也能换回新版 (2.0s)
+  ✓  37 tests/site.spec.ts:217:5 › 旧版 › 旧版首页布局 1440 (1.5s)
+  ✓  38 tests/site.spec.ts:217:5 › 旧版 › 旧版首页布局 390 (854ms)
+  ✓  39 tests/site.spec.ts:217:5 › 旧版 › 旧版首页布局 768 (1.1s)
+  ✓  40 tests/site.spec.ts:240:3 › 旧版 › 旧版首页背景动效遵循系统减少动态效果设置 (969ms)
+  ✓  41 tests/site.spec.ts:254:3 › 旧版 › 旧版用户页共用导航栏背景图 (1.6s)
+  ✓  42 tests/site.spec.ts:263:1 › 按歌名搜索并显示匹配结果 (879ms)
+  ✓  43 tests/site.spec.ts:277:1 › 用户页面与管理入口可访问 (1.2s)
+  ✓  44 tests/site.spec.ts:290:1 › 首页入口直达小游戏 (893ms)
+  ✓  45 tests/site.spec.ts:297:1 › 歌单读取失败时，首页和歌单页都能重试 (1.2s)
+  ✓  46 tests/status.spec.ts:5:3 › 检修插画与 404 导航 1440 (2.6s)
+  ✓  47 tests/status.spec.ts:5:3 › 检修插画与 404 导航 390 (1.9s)
+  ✓  48 tests/submission.spec.ts:26:1 › 网关返回 413 后从原位置缩小分块，后续分块沿用新大小 (1.9s)
+  ✓  49 tests/submission.spec.ts:42:1 › 最小分块仍被网关拒绝时停止重试并提示检查上传限制 (1.3s)
+  ✓  50 tests/submission.spec.ts:53:1 › 后端返回 413 文件校验错误时保留提示，不重复发送 (1.4s)
+  ✓  51 tests/submission.spec.ts:64:1 › 分块遇到 429 后原位重试，成功后继续上传 (3.1s)
+  ✓  52 tests/submission.spec.ts:76:1 › 网关持续返回 429 时最多重试三次，可暂停等待并继续 (8.6s)
+  ✓  53 tests/submission.spec.ts:93:1 › 断线后刷新页面，验证原文件，从上次分块继续上传并删除草稿 (3.8s)
+  ✓  54 tests/submission.spec.ts:127:1 › 正在上传时取消，任务不再出现在我的投稿中 (1.8s)
+  ✓  55 tests/submission.spec.ts:141:1 › 暂停后继续使用已选择的文件，不新建投稿 (1.7s)
+  ✓  56 tests/submission.spec.ts:161:1 › 手机端撤审、重新发布、固定链接和申请下架 (3.8s)
+  ✓  57 tests/submission.spec.ts:222:1 › 检修时前台关闭，后台仍可预览和审核投稿 (4.9s)
+  ✓  58 tests/submission.spec.ts:267:1 › 管理员退回投稿后，作者只收到审核邮件 (3.5s)
+  ✓  59 tests/timeout.spec.ts:3:1 › 登录请求可等待一分钟，超时后提示确认结果且不自动重发 (1.5s)
+[WebServer] WARNING:  smtp_failed stage=send type=SMTPDataError smtp_code=554
+  ✓  60 tests/member.spec.ts:31:1 › 发信 503 自动填写临时注册码，注册后可用账号登录并补绑邮箱 (4.5s)
+  ✓  61 tests/member.spec.ts:59:1 › 普通 503、切换邮箱和找回密码不会自动填码 (1.9s)
+  ✓  62 tests/member.spec.ts:88:1 › 普通用户在我的账号修改密码并用新密码登录 (3.9s)
+  ✓  63 tests/member.spec.ts:133:1 › 邮箱注册、改密、重新登录 (3.6s)
+  ✓  64 tests/music.spec.ts:5:1 › 旧页面保存不能覆盖新歌名或重新发布已撤回的歌曲 (8.8s)
+  ✓  65 tests/music.spec.ts:48:1 › 分页、随机点歌、搜索及点歌复制 (1.8s)
+  ✓  66 tests/music.spec.ts:81:1 › 管理员查询、选用和移除封面，修改与删除歌曲，查看角色 (8.7s)
+  ✓  67 tests/music.spec.ts:165:1 › 拖动歌单行后保存排序，键盘也可以调回 (2.8s)
+  ✓  68 tests/profile.spec.ts:7:1 › 首页显示昵称，长昵称省略后账号入口仍在右上角 (1.2s)
+  ✓  69 tests/profile.spec.ts:37:1 › 同昵称账号能分到不同的草帽云，导航和资料页显示同一款 (2.3s)
+  ✓  70 tests/profile.spec.ts:54:1 › 注册后编辑资料、管理员处理账号及恢复登录 (5.9s)
+
+
+  1) tests/game-upload.spec.ts:284:1 › 手机端本地试玩目录，加载相对路径模块和数据，提示缺失文件与脚本错误 ───────────────────────────
+
+    Test timeout of 30000ms exceeded.
+
+    Error: locator.click: Target page, context or browser has been closed
+
+      321 |     if (url.pathname.startsWith("/play/")) requests.push(request.method()+" "+url.pathname);
+      322 |   });
+    > 323 |   await button("本地试玩").click();
+          |                        ^
+      324 |   const game=page.frameLocator(".gh-player iframe");
+      325 |   await expect(game.getByText("第一关花园")).toBeVisible();
+      326 |   const dialog=page.getByRole("dialog");
+        at front/tests/game-upload.spec.ts:323:24
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/game-upload-手机端本地试玩目录，加载相对路径模块和数据，提示缺失文件与脚本错误/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/game-upload-手机端本地试玩目录，加载相对路径模块和数据，提示缺失文件与脚本错误/error-context.md
+
+  1 failed
+    tests/game-upload.spec.ts:284:1 › 手机端本地试玩目录，加载相对路径模块和数据，提示缺失文件与脚本错误 ────────────────────────────
+  69 passed (3.4m)
+exit 1

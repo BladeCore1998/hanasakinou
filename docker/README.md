@@ -42,6 +42,7 @@ python deploy/smoke.py --attempts 30
 - 默认配置下，MySQL 在空卷中创建数据库 `hanasaki` 和业务用户 `hana`。Redis 启用 AOF 持久化。RustFS 通过[镜像内置初始化](https://github.com/rustfs/rustfs/blob/1.0.7/bootstrap/README.md)创建私有桶 `hanasaki`，再次启动会复用该桶并应用默认的公共访问限制。
 - 每次启动或重启 `api` 容器时，先执行 `alembic upgrade head`，成功后再启动 Uvicorn。首次连接 MySQL 遇到临时网络错误会重试约 120 秒。迁移失败时容器退出，Docker 会按 `unless-stopped` 策略重启。若持续失败，请停止 `api` 并检查迁移日志。前端可以独立提供检修页。
 - 当前编排按单个 API 实例设计。扩展到多副本前，应单独安排迁移，避免多个实例同时修改数据库结构。
+- `SKIN` 决定前台的默认外观，留空为新版，填 `classic` 为旧版。修改后重新执行应用启动命令，不需要更换镜像。访客在页脚选过「回到旧版」或「换到新版」的，以自己的选择为准。
 - 默认 `MAINTENANCE=true`，切换为 `false` 后重新执行应用启动命令即可开放前台。首次部署不导入示例数据。需要首位管理员时运行 `docker compose -f docker/docker-compose.yml exec api python -m app.cli create-user editor --admin`。
 
 ## 测试环境

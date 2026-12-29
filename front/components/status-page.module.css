@@ -3,7 +3,7 @@
   display: flex;
   align-items: center;
   min-height: 100svh;
-  background: linear-gradient(145deg, #f2edff, #fcfaff 45%, #f5edfc);
+  background: white;
 }
 
 .art {
@@ -19,7 +19,7 @@
 .copy {
   position: relative;
   padding: 3rem 0 3rem 7vw;
-  color: #49365b;
+  color: var(--nou-ink);
 }
 
 .signature {
@@ -29,16 +29,39 @@
   font-size: clamp(1.375rem, 1.8vw, 1.75rem);
 }
 
+.signature :global(.artist-name), .signature :global(.artist-name > span) { color: inherit; }
+
 .copy h1 {
   margin: .55em 0 .3em;
-  font: 700 clamp(2.25rem, 4.8vw, 5.625rem)/1.25 var(--display);
+  font: 900 clamp(2.75rem, 5.6vw, 7rem)/1.05 var(--nou-song);
+  letter-spacing: -.03em;
 }
 
 .copy p {
-  color: var(--text);
   margin-bottom: 2em;
   font-size: clamp(15px, 1.25vw, 21px);
-  letter-spacing: .04em;
+}
+
+.copy :global(.button) {
+  width: fit-content;
+  height: 52px;
+  padding: 0 24px;
+  border-radius: 0;
+  background: var(--nou-leaf);
+  color: var(--nou-ink);
+  font: 700 1rem/1 var(--sans);
+  letter-spacing: 0;
+  box-shadow: none;
+}
+
+.copy :global(.button):hover {
+  background: var(--nou-bud);
+  color: white;
+  transform: none;
+}
+
+@media (max-aspect-ratio: 3/2) {
+  .copy h1 { font-size: clamp(2.75rem, 4.6vw, 7rem); }
 }
 
 @media (max-aspect-ratio: 3/2), (max-width: 960px) {
@@ -64,6 +87,13 @@
     padding: 1rem 1rem 3rem;
     text-align: center;
   }
-  .copy h1 { font-size: clamp(34px, 10vw, 54px); }
+  .copy h1 { font-size: 2.75rem; }
   .copy p { max-width: none; margin-bottom: 1.5em; }
+}
+
+/* 404 的插画左边留白，右边铺满藤紫，不用渐隐。 */
+.art.lost {
+  width: 100%;
+  object-position: 100% 30%;
+  mask-image: none;
 }
