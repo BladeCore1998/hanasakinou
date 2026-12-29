@@ -1,4 +1,4 @@
-/* 新皮肤「一架紫藤」的字体和颜色。只有声明，不改任何页面的外观。 */
+/* 新皮肤的字体和颜色。只有声明，不改任何页面的外观。 */
 
 /* 歌名宋：思源宋体按用字裁剪后改名。a 是站内现有的标题和歌名，b 是其余常用汉字，kana 是日文假名，
    出现 a 里没有的字时浏览器才会下载 b 或 kana。重新裁剪见 art/README.md。 */
@@ -60,12 +60,12 @@
 }
 
 :root {
-  --nou-violet: #7765d6; /* 藤紫：大面积底色，白字 4.5:1 */
-  --nou-ink: #25104d; /* 茄墨：正文、花架、小游戏的底 */
-  --nou-leaf: #def25e; /* 嫩叶：主按钮、选中、今天 */
+  --nou-violet: #7061ca; /* 藤紫：大面积底色，白字 5:1 */
+  --nou-ink: #28194f; /* 茄墨：正文 */
+  --nou-leaf: #fff0b4; /* 灯火：主按钮、选中、深底上的强调字 */
   --nou-mist: #ebe6ff; /* 淡藤：输入框、次要底色 */
-  --nou-bud: #4f3bb0; /* 花蕾：白底上的链接和次要强调 */
-  --nou-dust: #cfc4ff; /* 深底上的次要文字 */
+  --nou-bud: #5537a8; /* 花蕾：白底上的链接和次要强调 */
+  --nou-dust: #dfd8ff; /* 深底上的次要文字 */
   --nou-song: "Nou Song", "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", serif;
   --nou-gutter: max(20px, 5vw);
 }
