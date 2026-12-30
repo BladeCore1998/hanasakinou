@@ -13,7 +13,7 @@ import { listGames, decide, editDetails, removeVersion, type Game, type GameSort
 import { Player } from "./player";
 import { GameLike } from "./like";
 import { GameShare } from "./share";
-import { upload } from "./upload";
+import { SINGLE_MB, TOTAL_MB, upload } from "./upload";
 import { LocalPreview, preparePreview, type Preview } from "./local-preview";
 
 const labels = {draft:"草稿",pending:"待审核",approved:"已通过",rejected:"已退回",uploading:"上传中"};
@@ -138,7 +138,7 @@ function Submit({user,editor,cancel,done}:{user:string;editor:Editor;cancel:()=>
       <button type="button" disabled={busy||!files.length} onClick={play}><Play/>本地试玩</button>
     </div>
     <small>{files.length===1?files[0].name:files.length?"已选择 "+files.length+" 个文件":"单 HTML 可直接上传。ZIP 或目录的根目录需要 index.html。"}</small>
-    <small>单文件 ≤ 50 MB，展开后合计 ≤ 100 MB，最多 200 个文件。请将依赖一并打包。</small>
+    <small>单文件 ≤ {SINGLE_MB} MB，展开后合计 ≤ {TOTAL_MB} MB，最多 200 个文件。请将依赖一并打包。</small>
     <small>本地试玩不会上传文件、读取玩家资料或写入账号数据。</small>
     <Link className="gh-guide" href="/games/guide" target="_blank" rel="noopener noreferrer">
       <BookOpen/>查看开发指南与示例<ArrowUpRight/>

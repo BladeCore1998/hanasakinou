@@ -2,10 +2,11 @@ import { request } from "@/services/api";
 import { game, decide, uploadProgress, type Game, type GameDetails } from "@/services/games";
 
 type Part = {path:string;blob:Blob};
-const SINGLE = 50_000_000, TOTAL = 100_000_000;
+const MB = 1_000_000;
+export const SINGLE_MB = 100, TOTAL_MB = 500;
 function check(path:string,size:number,total:number) {
-  if (size>SINGLE) throw Error(path+" 超过单文件 50 MB 限制");
-  if (total+size>TOTAL) throw Error("游戏展开后不能超过 100 MB");
+  if (size>SINGLE_MB*MB) throw Error(`${path} 超过单文件 ${SINGLE_MB} MB 限制`);
+  if (total+size>TOTAL_MB*MB) throw Error(`游戏展开后不能超过 ${TOTAL_MB} MB`);
 }
 
 async function unpack(zip:File) {
@@ -123,7 +124,7 @@ export async function upload({user,details,files,previous,resume,signal,progress
   }
   const total=saved.reduce((n,f)=>n+f.size,0);
   let sent=saved.reduce((n,f)=>n+f.offset,0);
-  const report=()=>progress("已上传 "+Math.floor(100*sent/total)+"% · "+(sent/1_000_000).toFixed(1)+" / "+(total/1_000_000).toFixed(1)+" MB");
+  const report=()=>progress("已上传 "+Math.floor(100*sent/total)+"% · "+(sent/MB).toFixed(1)+" / "+(total/MB).toFixed(1)+" MB");
   report();
   const stop=new AbortController();
   const transfer=AbortSignal.any([signal,stop.signal]);

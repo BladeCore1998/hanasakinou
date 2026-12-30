@@ -5,7 +5,7 @@ const config: NextConfig = {
   distDir: isolated ? ".next-e2e" : ".next",
   devIndicators: false,
   poweredByHeader: false,
-  experimental: {proxyClientMaxBodySize: 51_000_000, proxyTimeout: 60_000},
+  experimental: {proxyClientMaxBodySize: 101_000_000, proxyTimeout: 60_000},
   async redirects() {
     return [
       { source: "/schedule", destination: "/", permanent: false },

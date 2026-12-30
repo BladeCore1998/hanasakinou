@@ -19,8 +19,8 @@ from sqlalchemy.orm import Session, undefer
 from app.models import Game, GameScore, GameVersion
 from app.services.objects import build_key, cover_key
 
-SINGLE = 50_000_000
-TOTAL = 100_000_000
+SINGLE = 100_000_000
+TOTAL = 500_000_000
 TYPES = {
     "html": "text/html", "js": "text/javascript", "mjs": "text/javascript",
     "css": "text/css", "json": "application/json", "txt": "text/plain",

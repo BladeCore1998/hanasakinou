@@ -473,9 +473,11 @@ def test_catalog_and_limits(client):
         return client.post(VERSIONS, json={"title":"A", "files":[
             {"path": f"{i}.js" if i else "index.html", "size":size} for i, size in enumerate(sizes)
         ]})
-    assert create(50_000_000, 50_000_000).status_code == 201
-    assert create(50_000_001).status_code == 422
-    assert create(50_000_000, 50_000_000, 1).status_code == 422
+    assert create(100_000_000).status_code == 201
+    assert create(100_000_001).status_code == 422
+    full_game = [100_000_000] * 5
+    assert create(*full_game).status_code == 201
+    assert create(*full_game, 1).status_code == 422
     for name in ("../test.js", "index.HTML", "/test.js", "x.zip", "hana-sdk.js"):
         assert client.post(VERSIONS, json={"title":"A","files":[FILE,dict(FILE,path=name)]}).status_code == 422
 
